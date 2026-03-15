@@ -1,0 +1,30 @@
+package com.example.expenseapp.repository;
+
+import com.example.expenseapp.model.Transaction;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+
+@Repository
+public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    // Checks if a transaction with the given unique identifier already exists.
+    @Query("SELECT CASE WHEN COUNT(t) > 0 THEN TRUE ELSE FALSE END FROM Transaction t WHERE
+           t.transactionDate = :transactionDate AND
+           t.particulars = :particulars AND
+           t.debit = :debit AND
+           t.credit = :credit")
+    boolean existsByIdentifier(@Param("transactionDate") LocalDate transactionDate,
+                               @Param("particulars") String particulars,
+                               @Param("debit") BigDecimal debit,
+                               @Param("credit") BigDecimal credit);
+
+    // Retrieves transactions for a specific month and year.
+    @Query("SELECT t FROM Transaction t WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month ORDER BY t.transactionDate ASC")
+    List<Transaction> findByYearAndMonth(@Param("year") int year, @Param("month") int month);
+
+    // deleteAll() is inherited from JpaRepository
+}

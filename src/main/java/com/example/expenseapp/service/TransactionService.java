@@ -1,0 +1,210 @@
+package com.example.expenseapp.service;
+
+import com.example.expenseapp.model.Transaction;
+import com.example.expenseapp.repository.TransactionRepository;
+import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class TransactionService {
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    private static final String SHEET_NAME = "Account Statement";
+    private static final int DATA_START_ROW = 21; // 0-indexed, so row 22 is index 21
+
+    // Column indices (0-indexed)
+    private static final int TRANSACTION_DATE_COL = 0;
+    private static final int VALUE_DATE_COL = 1;
+    private static final int PARTICULARS_COL = 2;
+    private static final int CHEQUE_NO_COL = 3;
+    private static final int DEBIT_COL = 4;
+    private static final int CREDIT_COL = 5;
+    private static final int BALANCE_COL = 6;
+
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MMM-yyyy");
+
+    public List<Transaction> processExcelUpload(MultipartFile file) throws IOException {
+        if (file.isEmpty()) {
+            throw new IllegalArgumentException("Uploaded file is empty.");
+        }
+
+        List<Transaction> transactionsToSave = new ArrayList<>();
+        String currentImportBatchId = UUID.randomUUID().toString(); // Unique ID for this upload batch
+
+        try (InputStream is = file.getInputStream();
+             Workbook workbook = new XSSFWorkbook(is)) {
+
+            Sheet sheet = workbook.getSheet(SHEET_NAME);
+            if (sheet == null) {
+                throw new IllegalArgumentException("Sheet named '" + SHEET_NAME + "' not found.");
+            }
+
+            Set<String> transactionIdentifiersInBatch = new HashSet<>(); // Track identifiers within the current upload batch
+
+            for (int i = DATA_START_ROW; i <= sheet.getLastRowNum(); i++) {
+                Row row = sheet.getRow(i);
+                if (row == null) continue;
+
+                Cell transactionDateCell = row.getCell(TRANSACTION_DATE_COL);
+                if (transactionDateCell == null || transactionDateCell.getCellType() == CellType.BLANK) {
+                    continue; // Skip empty rows or rows without a transaction date
+                }
+
+                Transaction transaction = new Transaction();
+                transaction.setImportBatchId(currentImportBatchId);
+                transaction.setCreatedAt(LocalDateTime.now());
+
+                try {
+                    transaction.setTransactionDate(parseDate(row.getCell(TRANSACTION_DATE_COL)));
+                    transaction.setValueDate(parseDate(row.getCell(VALUE_DATE_COL)));
+                    transaction.setParticulars(getStringValue(row.getCell(PARTICULARS_COL)));
+                    transaction.setChequeNo(getStringValue(row.getCell(CHEQUE_NO_COL)));
+                    transaction.setDebit(getBigDecimalValue(row.getCell(DEBIT_COL)));
+                    transaction.setCredit(getBigDecimalValue(row.getCell(CREDIT_COL)));
+                    transaction.setBalance(getBigDecimalValue(row.getCell(BALANCE_COL)));
+
+                    String transactionIdentifier = getTransactionIdentifier(transaction);
+
+                    if (transactionRepository.existsByIdentifier(transaction.getTransactionDate(), transaction.getParticulars(), transaction.getDebit(), transaction.getCredit())) {
+                        System.out.println("Skipping duplicate transaction (DB check): " + transactionIdentifier);
+                        continue;
+                    }
+
+                    if (!transactionIdentifiersInBatch.add(transactionIdentifier)) {
+                        System.out.println("Skipping duplicate transaction (batch check): " + transactionIdentifier);
+                        continue;
+                    }
+                    transactionsToSave.add(transaction);
+
+                } catch (Exception e) {
+                    System.err.println("Error processing row " + (i + 1) + ": " + e.getMessage());
+                }
+            }
+        } catch (IOException e) {
+            throw new IOException("Error reading Excel file: " + e.getMessage());
+        }
+
+        return transactionRepository.saveAll(transactionsToSave);
+    }
+
+    // Modified to return List<Transaction> for a specific month and year
+    public List<Transaction> getTransactionsByMonth(int year, int month) {
+        return transactionRepository.findByYearAndMonth(year, month);
+    }
+
+    // This method is for the summary view, which we might re-introduce later if needed
+    // For now, the frontend will consume the list of transactions and calculate summary
+    public Map<String, BigDecimal> getMonthlySummary(int year, int month) {
+        List<Transaction> transactions = transactionRepository.findByYearAndMonth(year, month);
+        BigDecimal totalDebit = BigDecimal.ZERO;
+        BigDecimal totalCredit = BigDecimal.ZERO;
+
+        for (Transaction t : transactions) {
+            if (t.getDebit() != null) {
+                totalDebit = totalDebit.add(t.getDebit());
+            }
+            if (t.getCredit() != null) {
+                totalCredit = totalCredit.add(t.getCredit());
+            }
+        }
+
+        Map<String, BigDecimal> summary = new HashMap<>();
+        summary.put("totalDebit", totalDebit);
+        summary.put("totalCredit", totalCredit);
+        return summary;
+    }
+
+    public void deleteAllTransactions() {
+        transactionRepository.deleteAll();
+    }
+
+    private LocalDate parseDate(Cell cell) {
+        if (cell == null) return null;
+        switch (cell.getCellType()) {
+            case STRING:
+                try {
+                    return LocalDate.parse(cell.getStringCellValue(), DATE_FORMATTER);
+                } catch (DateTimeParseException e) {
+                    if (DateUtil.isCellDateFormatted(cell)) {
+                        return cell.getDateCellValue().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                    }
+                    throw new IllegalArgumentException("Failed to parse date string: " + cell.getStringCellValue() + " on cell " + cell.getAddress());
+                }
+            case NUMERIC:
+                if (DateUtil.isCellDateFormatted(cell)) {
+                    return cell.getDateCellValue().toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
+                }
+                throw new IllegalArgumentException("Expected date format, but found numeric: " + cell.getNumericCellValue() + " on cell " + cell.getAddress());
+            default:
+                throw new IllegalArgumentException("Unsupported cell type for date: " + cell.getCellType() + " on cell " + cell.getAddress());
+        }
+    }
+
+    private String getStringValue(Cell cell) {
+        if (cell == null) return null;
+        switch (cell.getCellType()) {
+            case STRING:
+                return cell.getStringCellValue().trim();
+            case NUMERIC:
+                return String.valueOf((long) cell.getNumericCellValue());
+            case BLANK:
+                return null;
+            default:
+                return cell.toString().trim();
+        }
+    }
+
+    private BigDecimal getBigDecimalValue(Cell cell) {
+        if (cell == null) return BigDecimal.ZERO;
+        switch (cell.getCellType()) {
+            case NUMERIC:
+                return BigDecimal.valueOf(cell.getNumericCellValue());
+            case STRING:
+                try {
+                    String stringValue = cell.getStringCellValue().trim().replaceAll("[^\d.-]", "");
+                    if (stringValue.isEmpty()) return BigDecimal.ZERO;
+                    return new BigDecimal(stringValue);
+                } catch (NumberFormatException e) {
+                    System.err.println("Could not parse BigDecimal from string: " + cell.getStringCellValue());
+                    return BigDecimal.ZERO;
+                }
+            case BLANK:
+                return BigDecimal.ZERO;
+            default:
+                return BigDecimal.ZERO;
+        }
+    }
+
+    private String getTransactionIdentifier(Transaction transaction) {
+        String particulars = transaction.getParticulars() == null ? "null" : transaction.getParticulars().trim();
+        String debit = transaction.getDebit() == null ? "0.00" : transaction.getDebit().toPlainString();
+        String credit = transaction.getCredit() == null ? "0.00" : transaction.getCredit().toPlainString();
+
+        return transaction.getTransactionDate().toString() + "|" +
+               particulars + "|" +
+               debit + "|" +
+               credit;
+    }
+}
