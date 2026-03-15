@@ -26,10 +26,12 @@ The project follows a layered architecture:
     - `repository/TransactionRepository.java`: Defines data access methods for `Transaction` entities, including custom queries for deduplication and monthly retrieval.
     - `service/TransactionService.java`: Contains the core business logic for file processing, transaction management, and data aggregation.
 - **`src/main/resources/application.properties`**: Spring Boot configuration, including database connection details and JPA/Hibernate settings.
-- **`expense-app-frontend/`**: Contains the React frontend application.
+-   **`expense-app-frontend/`**: Contains the React frontend application.
     - `src/App.jsx`: The main application component, orchestrating UI elements and API calls.
     - `src/components/UploadZone.jsx`: A reusable component for handling file uploads.
     - `index.css` / `App.css`: Basic styling.
+-   **`src/test/java/com/example/expenseapp/service/TransactionServiceTest.java`**: Unit tests for the TransactionService.
+-   **`src/test/java/com/example/expenseapp/repository/TransactionRepositoryTest.java`**: Integration tests for the TransactionRepository, using the actual PostgreSQL database via Docker.
 
 ## Common Commands
 
@@ -40,7 +42,7 @@ The project follows a layered architecture:
     cd /Users/ashiksunny/Desktop/projects/expense-app/
     ./mvnw clean package
     ```
-- **Run Application:**
+-   **Run Application:**
     ```bash
     cd /Users/ashiksunny/Desktop/projects/expense-app/
     ./mvnw spring-boot:run
@@ -50,11 +52,12 @@ The project follows a layered architecture:
     cd /Users/ashiksunny/Desktop/projects/expense-app/
     ./mvnw test
     ```
+    -   **Code Coverage Goal:** Aim for a minimum of 70% code coverage for backend services using JUnit 5 and Mockito.
 -   **Run a Specific Test:** (Requires navigating to the test file and running with a test runner, or using IDE-specific commands. For command line, typically requires `mvn test -Dtest=com.example.expenseapp.YourTestClass#yourTestMethod`)
 
 ### Frontend (React + Vite)
 
-- **Install Dependencies:**
+-   **Install Dependencies:**
     ```bash
     cd /Users/ashiksunny/Desktop/projects/expense-app/expense-app-frontend/
     npm install
@@ -104,3 +107,4 @@ The project follows a layered architecture:
 -   **Deduplication:** Transactions are deduplicated based on "Transaction Date", "Particulars", "Debit", and "Credit" both within an upload batch and against existing database records.
 -   **Error Handling:** Basic error handling is implemented for file uploads, API requests, and data parsing.
 -   **Currency Formatting:** Amounts are displayed with '₹' and formatted to two decimal places on the frontend. Backend returns `BigDecimal`.
+-   **Unit Testing:** Backend services are targeted for unit testing with JUnit 5 and Mockito, aiming for a minimum of 70% code coverage. Integration tests for the repository layer are also included.

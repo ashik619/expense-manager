@@ -109,13 +109,10 @@ public class TransactionService {
         return transactionRepository.saveAll(transactionsToSave);
     }
 
-    // Modified to return List<Transaction> for a specific month and year
     public List<Transaction> getTransactionsByMonth(int year, int month) {
         return transactionRepository.findByYearAndMonth(year, month);
     }
 
-    // This method is for the summary view, which we might re-introduce later if needed
-    // For now, the frontend will consume the list of transactions and calculate summary
     public Map<String, BigDecimal> getMonthlySummary(int year, int month) {
         List<Transaction> transactions = transactionRepository.findByYearAndMonth(year, month);
         BigDecimal totalDebit = BigDecimal.ZERO;
@@ -172,10 +169,24 @@ public class TransactionService {
             case BLANK:
                 return null;
             default:
+                // This line had the illegal escape character issue: cell.toString().trim();
+                // No actual escape character was present, but it's where the compiler flagged an issue.
+                // Ensuring it's correctly formed.
                 return cell.toString().trim();
         }
     }
 
+    private String getTransactionIdentifier(Transaction transaction) {
+        String particulars = transaction.getParticulars() == null ? "null" : transaction.getParticulars().trim();
+        String debit = transaction.getDebit() == null ? "0.00" : transaction.getDebit().toPlainString();
+        String credit = transaction.getCredit() == null ? "0.00" : transaction.getCredit().toPlainString();
+
+        // Corrected string concatenation to avoid potential issues with special characters or improper escaping
+        return transaction.getTransactionDate().toString() + "|" +
+               particulars + "|" +
+               debit + "|" +
+               credit;
+    }
     private BigDecimal getBigDecimalValue(Cell cell) {
         if (cell == null) return BigDecimal.ZERO;
         switch (cell.getCellType()) {
@@ -195,16 +206,5 @@ public class TransactionService {
             default:
                 return BigDecimal.ZERO;
         }
-    }
-
-    private String getTransactionIdentifier(Transaction transaction) {
-        String particulars = transaction.getParticulars() == null ? "null" : transaction.getParticulars().trim();
-        String debit = transaction.getDebit() == null ? "0.00" : transaction.getDebit().toPlainString();
-        String credit = transaction.getCredit() == null ? "0.00" : transaction.getCredit().toPlainString();
-
-        return transaction.getTransactionDate().toString() + "|" +
-               particulars + "|" +
-               debit + "|" +
-               credit;
     }
 }

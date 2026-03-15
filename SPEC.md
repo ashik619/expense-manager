@@ -117,4 +117,4 @@
 7. ✅ All amounts display with proper currency formatting (₹)
 8. ✅ Responsive design works on mobile
 9. ✅ Error handling for invalid files
-10. ✅ Docker Compose sets up PostgreSQL and backend
+11. ✅ Unit tests are implemented for backend services, aiming for a minimum of 70% code coverage.

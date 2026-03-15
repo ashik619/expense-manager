@@ -6,13 +6,22 @@
         <sourceOutputDir name="target/generated-sources/annotations" />
         <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
         <outputRelativeToContentRoot value="true" />
+      </profile>
+      <profile name="Annotation profile for expense-app" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.30/lombok-1.18.30.jar" />
+        </processorPath>
         <module name="expense-app" />
       </profile>
     </annotationProcessing>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
-      <module name="expense-app" options="-parameters" />
+      <module name="expense-app" options="-parameters -J-Djdk.compiler.pkgs=sun.various.compiler -J-Xbootclasspath/p:$USER_HOME$/Library/Java/JavaVirtualMachines/openjdk-25.0.2/Contents/Home/lib/core.jar:$USER_HOME$/Library/Java/JavaVirtualMachines/openjdk-25.0.2/Contents/Home/lib/rt.jar" />
     </option>
   </component>
 </project>
