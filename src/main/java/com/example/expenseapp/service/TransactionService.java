@@ -194,7 +194,7 @@ public class TransactionService {
                 return BigDecimal.valueOf(cell.getNumericCellValue());
             case STRING:
                 try {
-                    String stringValue = cell.getStringCellValue().trim().replaceAll("[^\d.-]", "");
+                    String stringValue = cell.getStringCellValue().trim().replaceAll("[^0-9\\.-]", "");
                     if (stringValue.isEmpty()) return BigDecimal.ZERO;
                     return new BigDecimal(stringValue);
                 } catch (NumberFormatException e) {

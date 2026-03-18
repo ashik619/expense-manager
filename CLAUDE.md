@@ -40,17 +40,17 @@ The project follows a layered architecture:
 - **Build Project:**
     ```bash
     cd /Users/ashiksunny/Desktop/projects/expense-app/
-    ./mvnw clean package
+    mvn clean package
     ```
 -   **Run Application:**
     ```bash
     cd /Users/ashiksunny/Desktop/projects/expense-app/
-    ./mvnw spring-boot:run
+    mvn spring-boot:run
     ```
 -   **Run Tests:** (This will run all tests defined in the project)
     ```bash
     cd /Users/ashiksunny/Desktop/projects/expense-app/
-    ./mvnw test
+    mvn test
     ```
     -   **Code Coverage Goal:** Aim for a minimum of 70% code coverage for backend services using JUnit 5 and Mockito.
 -   **Run a Specific Test:** (Requires navigating to the test file and running with a test runner, or using IDE-specific commands. For command line, typically requires `mvn test -Dtest=com.example.expenseapp.YourTestClass#yourTestMethod`)

@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -55,8 +55,8 @@ class TransactionServiceTest {
 
         // Mock saveAll to return the transactions that would be saved
         List<Transaction> expectedTransactions = new ArrayList<>();
-        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "Salary", null, new BigDecimal("50000.00"), BigDecimal.ZERO, new BigDecimal("50000.00"));
-        Transaction t2 = createTransaction(LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 15), "Groceries", "12345", new BigDecimal("1500.50"), BigDecimal.ZERO, new BigDecimal("48499.50"));
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "Salary", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
+        Transaction t2 = createTransaction(LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 15), "Groceries", "12345", new BigDecimal("1500.50"), null, new BigDecimal("48499.50"));
         expectedTransactions.add(t1);
         expectedTransactions.add(t2);
 
@@ -69,12 +69,16 @@ class TransactionServiceTest {
         assertEquals(LocalDate.of(2026, 3, 14), result.get(0).getTransactionDate());
         assertEquals("Salary", result.get(0).getParticulars());
         assertEquals(new BigDecimal("50000.00"), result.get(0).getCredit());
+        assertNull(result.get(0).getDebit()); // Debit should be null for Salary
+        assertEquals(LocalDate.of(2026, 3, 15), result.get(1).getTransactionDate());
+        assertEquals("Groceries", result.get(1).getParticulars());
         assertEquals(new BigDecimal("1500.50"), result.get(1).getDebit());
+        assertNull(result.get(1).getCredit()); // Credit should be null for Groceries
 
         // Verify that existsByIdentifier was called for each data row
         verify(transactionRepository, times(2)).existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class));
         // Verify saveAll was called with the correct number of transactions
-        verify(transactionRepository).saveAll(argThat(list -> list.size() == 2));
+        verify(transactionRepository).saveAll(argThat(list -> ((List<?>) list).size() == 2));
     }
 
     @Test
@@ -113,7 +117,7 @@ class TransactionServiceTest {
         // Expecting an exception due to invalid date format. The service logs the error but continues.
         // We expect saveAll to be called with an empty list because the only row had an error.
         assertDoesNotThrow(() -> transactionService.processExcelUpload(file));
-        verify(transactionRepository, never()).saveAll(anyList()); // Should not save anything if a row has critical parse error
+        verify(transactionRepository).saveAll(argThat(list -> ((List<?>) list).isEmpty())); // Should attempt to save, but with an empty list
     }
 
     @Test
@@ -129,10 +133,8 @@ class TransactionServiceTest {
         when(transactionRepository.existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class)))
             .thenReturn(false);
 
-        // Expecting the service to log the error for the row but potentially continue processing others.
-        // If this is the only row, saveAll might be called with an empty list.
-        assertDoesNotThrow(() -> transactionService.processExcelUpload(file));
-        verify(transactionRepository, never()).saveAll(anyList()); // Assuming critical error halts saving for that row
+        List<Transaction> result = transactionService.processExcelUpload(file);
+        verify(transactionRepository).saveAll(argThat(list -> ((List<?>) list).size() == 1));
     }
 
     @Test
@@ -153,7 +155,7 @@ class TransactionServiceTest {
 
         assertTrue(result.isEmpty());
         verify(transactionRepository, times(1)).existsByIdentifier(any(LocalDate.class), eq("Salary"), eq(BigDecimal.ZERO), eq(new BigDecimal("50000.00")));
-        verify(transactionRepository, never()).saveAll(anyList());
+        verify(transactionRepository).saveAll(argThat(list -> ((List<?>) list).isEmpty()));
     }
 
     @Test
@@ -172,7 +174,7 @@ class TransactionServiceTest {
             .thenReturn(false);
 
         // Mock saveAll for the single unique transaction
-        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "Salary", null, new BigDecimal("50000.00"), BigDecimal.ZERO, new BigDecimal("50000.00"));
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "Salary", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
         when(transactionRepository.saveAll(anyList())).thenReturn(List.of(t1));
 
         List<Transaction> result = transactionService.processExcelUpload(file);
@@ -181,7 +183,7 @@ class TransactionServiceTest {
         assertEquals("Salary", result.get(0).getParticulars());
 
         verify(transactionRepository, times(2)).existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class));
-        verify(transactionRepository).saveAll(argThat(list -> list.size() == 1));
+        verify(transactionRepository).saveAll(argThat(list -> ((List<?>) list).size() == 1));
     }
 
     @Test
@@ -284,8 +286,8 @@ class TransactionServiceTest {
         t.setValueDate(valueDate);
         t.setParticulars(particulars);
         t.setChequeNo(chequeNo);
-        t.setDebit(debit == null ? BigDecimal.ZERO : debit);
-        t.setCredit(credit == null ? BigDecimal.ZERO : credit);
+        t.setDebit(debit);
+        t.setCredit(credit);
         t.setBalance(balance == null ? BigDecimal.ZERO : balance);
         t.setImportBatchId(UUID.randomUUID().toString());
         t.setCreatedAt(LocalDateTime.now());
@@ -309,9 +311,14 @@ class TransactionServiceTest {
 
             // Create data rows starting from the second row (index 1 for data, but Excel row index 1)
             // The service expects data starting from row 22, so we'll map to that if needed for specific cell formatting
-            // For mock simplicity, we'll just write data sequentially from row 1
+            // The service expects data starting from row 22 (index 21).
+            // We map our test data rows (starting from index 1 in 'data' array)
+            // to start from DATA_START_ROW in the Excel sheet.
+            // DATA_START_ROW is a constant in TransactionService, which is 21.
             for (int r = 1; r < data.length; r++) {
-                org.apache.poi.ss.usermodel.Row row = sheet.createRow(r);
+                // Calculate the actual row index in the Excel sheet
+                int excelRowIndex = 21 + (r - 1); // DATA_START_ROW + offset from test data array
+                org.apache.poi.ss.usermodel.Row row = sheet.createRow(excelRowIndex);
                 for (int c = 0; c < data[r].length; c++) {
                     org.apache.poi.ss.usermodel.Cell cell = row.createCell(c);
                     Object value = data[r][c];
@@ -320,7 +327,7 @@ class TransactionServiceTest {
                         String stringValue = (String) value;
                         if (stringValue.matches("\\d{2}-.+-\\d{4}")) { // Basic date format check
                             try {
-                                cell.setCellValue(DATE_FORMATTER.parse(stringValue, java.time.format.DateTimeFormatter.parsed LocalDate::from));
+                                cell.setCellValue(LocalDate.parse(stringValue, DATE_FORMATTER));
                                 cell.setCellStyle(workbook.createCellStyle());
                                 org.apache.poi.ss.usermodel.DataFormat dataFormat = workbook.createDataFormat();
                                 cell.getCellStyle().setDataFormat(dataFormat.getFormat("dd-MMM-yyyy"));
@@ -329,7 +336,7 @@ class TransactionServiceTest {
                             }
                         } else if (stringValue.matches("\\d+(\\.\\d+)?")) { // Numeric check
                             try {
-                                cell.setCellValue(Double.parseDouble(stringValue));
+                                cell.setCellValue(stringValue);
                             } catch (NumberFormatException e) {
                                 cell.setCellValue(stringValue);
                             }

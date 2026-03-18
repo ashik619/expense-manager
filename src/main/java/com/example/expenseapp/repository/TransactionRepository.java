@@ -15,11 +15,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     // Checks if a transaction with the given unique identifier already exists.
     // Corrected string literals for the query.
-    @Query("SELECT CASE WHEN COUNT(t) > 0 THEN TRUE ELSE FALSE FROM Transaction t WHERE " +
-           "t.transactionDate = :transactionDate AND " +
-           "t.particulars = :particulars AND " +
-           "t.debit = :debit AND " +
-           "t.credit = :credit")
+    @Query("SELECT CASE WHEN COUNT(t) > 0 THEN TRUE ELSE FALSE END FROM Transaction t WHERE t.transactionDate = :transactionDate AND t.particulars = :particulars AND t.debit = :debit AND t.credit = :credit")
     boolean existsByIdentifier(@Param("transactionDate") LocalDate transactionDate,
                                @Param("particulars") String particulars,
                                @Param("debit") BigDecimal debit,

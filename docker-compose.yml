@@ -6,9 +6,9 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: expensedb
-      POSTGRES_USER: expenseuser
-      POSTGRES_PASSWORD: password
+      POSTGRES_DB: expense_db
+      POSTGRES_USER: expense_user
+      POSTGRES_PASSWORD: expense_pass
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

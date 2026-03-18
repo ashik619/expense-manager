@@ -26,11 +26,11 @@ public class Transaction {
     @Column(name = "cheque_no")
     private String chequeNo;
 
-    @Column(name = "debit", nullable = false, columnDefinition = "DECIMAL(19, 4) DEFAULT 0.00")
-    private BigDecimal debit;
+    @Column(name = "debit", nullable = false)
+    private BigDecimal debit = BigDecimal.ZERO;
 
-    @Column(name = "credit", nullable = false, columnDefinition = "DECIMAL(19, 4) DEFAULT 0.00")
-    private BigDecimal credit;
+    @Column(name = "credit", nullable = false)
+    private BigDecimal credit = BigDecimal.ZERO;
 
     @Column(name = "balance", nullable = false, columnDefinition = "DECIMAL(19, 4)")
     private BigDecimal balance;
