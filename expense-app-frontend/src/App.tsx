@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import './App.css';
 import UploadZone from './components/UploadZone';
+import { getMonthlyTransactions, getMonthlySummary } from './api/api';
 
 function App() {
   const [transactions, setTransactions] = useState([]);
@@ -9,67 +9,31 @@ function App() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1); // Months are 1-indexed for API
 
   const handleFileUpload = async (file) => {
-    const formData = new FormData();
-    formData.append('file', file);
-
     try {
-      const response = await fetch('/api/transactions/upload', {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Upload failed: ${response.statusText} - ${errorText}`);
-      }
-
-      // After successful upload, refetch transactions and summary for the currently selected month/year
-      fetchTransactionsForMonth(selectedYear, selectedMonth);
-      fetchMonthlySummary(selectedYear, selectedMonth);
-      alert('File uploaded and transactions processed successfully!');
+      alert('File uploaded successfully!');
     } catch (error) {
       console.error('Error uploading file:', error);
       alert(`File upload failed: ${error.message}`);
     }
   };
 
-  // Fetches the list of transactions for a given month and year
   const fetchTransactionsForMonth = async (year, month) => {
     try {
-      const response = await fetch(`/api/transactions/monthly?year=${year}&month=${month}`);
-      if (!response.ok) {
-        // Handle cases where there might be no data for the month gracefully
-        if (response.status === 404 || response.status === 200 && response.headers.get('content-length') === '0') {
-           setTransactions([]); // No transactions for this month
-           return;
-        }
-        throw new Error(`Failed to fetch transactions: ${response.statusText}`);
-      }
-      const data = await response.json();
+      const data = await getMonthlyTransactions(year, month);
       setTransactions(data);
     } catch (error) {
       console.error('Error fetching transactions:', error);
-      setTransactions([]); // Clear transactions on error
+      setTransactions([]);
     }
   };
 
-  // Fetches the monthly summary (total debit/credit)
   const fetchMonthlySummary = async (year, month) => {
     try {
-      const response = await fetch(`/api/transactions/monthly/summary?year=${year}&month=${month}`);
-      if (!response.ok) {
-         // Handle cases where there might be no data for the month gracefully
-        if (response.status === 404 || response.status === 200 && response.headers.get('content-length') === '0') {
-           setMonthlySummary({}); // No summary data for this month
-           return;
-        }
-        throw new Error(`Failed to fetch summary: ${response.statusText}`);
-      }
-      const data = await response.json();
+      const data = await getMonthlySummary(year, month);
       setMonthlySummary(data);
     } catch (error) {
       console.error('Error fetching monthly summary:', error);
-      setMonthlySummary({}); // Clear summary on error
+      setMonthlySummary({});
     }
   };
 
@@ -82,7 +46,6 @@ function App() {
     }
   };
 
-  // Effect to fetch data when year or month changes, or on initial load
   useEffect(() => {
     fetchTransactionsForMonth(selectedYear, selectedMonth);
     fetchMonthlySummary(selectedYear, selectedMonth);
@@ -126,7 +89,7 @@ function App() {
             </div>
           ) : (
             <p>No summary data available for the selected month.</p>
-          )}
+          ) }
         </section>
 
         <section>
@@ -147,7 +110,6 @@ function App() {
                   <tr key={index}>
                     <td>{tx.transactionDate}</td>
                     <td>{tx.particulars}</td>
-                    {/* Display formatted currency */}
                     <td>₹{tx.debit ? tx.debit.toFixed(2) : '0.00'}</td>
                     <td>₹{tx.credit ? tx.credit.toFixed(2) : '0.00'}</td>
                     <td>₹{tx.balance ? tx.balance.toFixed(2) : '0.00'}</td>
@@ -157,7 +119,7 @@ function App() {
             </table>
           ) : (
             <p>No transactions to display for the selected month. Upload a statement or select a different month.</p>
-          )}
+          ) }
         </section>
       </main>
     </div>

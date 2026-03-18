@@ -1,0 +1,54 @@
+
+import axios from 'axios';
+
+const API_BASE_URL = 'http://localhost:8080'; // Replace with your actual API base URL if different from root
+
+export const uploadFile = async (file) => {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/transactions/upload`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error uploading file:", error);
+    throw error;
+  }
+};
+
+export const getMonthlyTransactions = async (year, month) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/transactions/monthly`, {
+      params: { year, month }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching monthly transactions:", error);
+    throw error;
+  }
+};
+
+export const getMonthlySummary = async (year, month) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/transactions/monthly/summary`, {
+      params: { year, month }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching monthly summary:", error);
+    throw error;
+  }
+};
+
+export const clearTransactions = async () => {
+  try {
+    await axios.delete(`${API_BASE_URL}/api/transactions`);
+  } catch (error) {
+    console.error("Error clearing transactions:", error);
+    throw error;
+  }
+};

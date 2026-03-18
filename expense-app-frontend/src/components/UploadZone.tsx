@@ -1,11 +1,16 @@
 import React, { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
+import { uploadFile } from '../api/api';
 
-const UploadZone = ({ onFileUpload })=> {
-  const [fileName, setFileName] = useState('');
-  const [uploadStatus, setUploadStatus] = useState('');
+interface UploadZoneProps {
+  onFileUpload: (file: File) => void;
+}
 
-  const onDrop = useCallback(acceptedFiles => {
+const UploadZone: React.FC<UploadZoneProps> = ({ onFileUpload }) => {
+  const [fileName, setFileName] = useState<string>('');
+  const [uploadStatus, setUploadStatus] = useState<string>('');
+
+  const onDrop = useCallback( async (acceptedFiles: File[]) => {
     // Reset state for new upload
     setFileName('');
     setUploadStatus('');
@@ -26,25 +31,27 @@ const UploadZone = ({ onFileUpload })=> {
     setFileName(file.name);
     setUploadStatus('Processing...');
 
-    // Simulate file upload and processing
-    const formData = new FormData();
-    formData.append('file', file);
-
-    // Ideally, this would be an API call to your backend
-    // For now, we'll simulate success after a short delay
-    setTimeout(() => {
+    try {
+      await uploadFile(file);
       setUploadStatus('Upload successful!');
       if (onFileUpload) {
         onFileUpload(file);
       }
-    }, 1500);
+    } catch (error) {
+      setUploadStatus('Upload failed. Please try again.');
+      console.error("Upload error:", error);
+    }
 
-  }, [onFileUpload]);
+  }, [onFileUpload]); // Dependency array includes onFileUpload
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
     accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] },
     maxFiles: 1,
+    multiple: undefined,
+    onDragEnter: undefined,
+    onDragOver: undefined,
+    onDragLeave: undefined
   });
 
   return (
