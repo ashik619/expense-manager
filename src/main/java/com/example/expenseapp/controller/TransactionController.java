@@ -5,6 +5,8 @@ import com.example.expenseapp.service.TransactionService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,7 +22,11 @@ public class TransactionController {
     @Autowired
     private TransactionService transactionService;
 
-    @PostMapping("/upload")
+    @PostMapping(value = "/upload", consumes = "multipart/form-data")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Upload an Excel file containing transaction data.",
+            requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    content = @Content(mediaType = "multipart/form-data",
+                            schema = @Schema(type = "object", allowableValues = "file"))))
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
             List<Transaction> transactions = transactionService.processExcelUpload(file);
