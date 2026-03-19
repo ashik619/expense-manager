@@ -3,6 +3,7 @@ package com.example.expenseapp.repository;
 import com.example.expenseapp.model.Transaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +15,6 @@ import java.util.List;
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
     // Checks if a transaction with the given unique identifier already exists.
-    // Corrected string literals for the query.
     @Query("SELECT CASE WHEN COUNT(t) > 0 THEN TRUE ELSE FALSE END FROM Transaction t WHERE t.transactionDate = :transactionDate AND t.particulars = :particulars AND t.debit = :debit AND t.credit = :credit")
     boolean existsByIdentifier(@Param("transactionDate") LocalDate transactionDate,
                                @Param("particulars") String particulars,
@@ -22,9 +22,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                                @Param("credit") BigDecimal credit);
 
     // Retrieves transactions for a specific month and year.
-    // Corrected string literals for the query.
     @Query("SELECT t FROM Transaction t WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month ORDER BY t.transactionDate ASC")
     List<Transaction> findByYearAndMonth(@Param("year") int year, @Param("month") int month);
+
+    // Deletes transactions for a specific month and year.
+    @Modifying
+    @Query("DELETE FROM Transaction t WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month")
+    void deleteByYearAndMonth(@Param("year") int year, @Param("month") int month);
 
     // deleteAll() is inherited from JpaRepository
 }

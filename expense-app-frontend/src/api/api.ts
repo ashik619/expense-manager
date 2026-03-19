@@ -43,6 +43,18 @@ export const getMonthlySummary = async (year: number, month: number) => {
   }
 };
 
+export const deleteMonthTransactions = async (year: number, month: number) => {
+  try {
+    const response = await axios.delete(`${API_BASE_URL}/api/transactions/month`, {
+      params: { year, month }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting month transactions:", error);
+    throw error;
+  }
+};
+
 export const clearTransactions = async () => {
   try {
     await axios.delete(`${API_BASE_URL}/api/transactions`);

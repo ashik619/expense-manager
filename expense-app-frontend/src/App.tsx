@@ -13,10 +13,19 @@ import {
   AppBar,
   Toolbar,
   type SelectChangeEvent,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Button,
+  Snackbar,
+  Alert,
 } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import UploadZone from './components/UploadZone';
-import { getMonthlyTransactions, getMonthlySummary } from './api/api';
+import { getMonthlyTransactions, getMonthlySummary, deleteMonthTransactions } from './api/api';
 
 interface Transaction {
   id?: number;
@@ -37,6 +46,13 @@ function App() {
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary>({});
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
+  const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({
+    open: false,
+    message: '',
+    severity: 'success',
+  });
 
   const handleFileUpload = async (_file: File) => {
     try {
@@ -79,6 +95,35 @@ function App() {
 
   const handleMonthChange = (event: SelectChangeEvent<number>) => {
     setSelectedMonth(Number(event.target.value));
+  };
+
+  const handleOpenDeleteDialog = () => {
+    setOpenDeleteDialog(true);
+  };
+
+  const handleCloseDeleteDialog = () => {
+    setOpenDeleteDialog(false);
+  };
+
+  const handleDeleteMonthTransactions = async () => {
+    setIsDeleting(true);
+    try {
+      await deleteMonthTransactions(selectedYear, selectedMonth);
+      setSnackbar({ open: true, message: 'Transactions deleted successfully', severity: 'success' });
+      setOpenDeleteDialog(false);
+      // Refresh transactions and summary
+      await fetchTransactionsForMonth(selectedYear, selectedMonth);
+      await fetchMonthlySummary(selectedYear, selectedMonth);
+    } catch (error) {
+      console.error('Error deleting transactions:', error);
+      setSnackbar({ open: true, message: 'Failed to delete transactions', severity: 'error' });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleCloseSnackbar = () => {
+    setSnackbar({ ...snackbar, open: false });
   };
 
   useEffect(() => {
@@ -223,9 +268,20 @@ function App() {
 
         {/* Transactions Section with DataGrid */}
         <Paper sx={{ p: 3, borderRadius: 2 }}>
-          <Typography variant="h5" component="h2" sx={{ mb: 3, fontWeight: 600 }}>
-            Transactions for {monthName} {selectedYear}
-          </Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+            <Typography variant="h5" component="h2" sx={{ fontWeight: 600 }}>
+              Transactions for {monthName} {selectedYear}
+            </Typography>
+            <Button
+              color="error"
+              variant="outlined"
+              startIcon={<DeleteIcon />}
+              onClick={handleOpenDeleteDialog}
+              disabled={transactions.length === 0}
+            >
+              Delete Month
+            </Button>
+          </Box>
 
           {transactions.length > 0 ? (
             <Box sx={{ height: 400, width: '100%' }}>
@@ -244,7 +300,47 @@ function App() {
               different month.
             </Typography>
           )}
+
+          {/* Delete Confirmation Dialog */}
+          <Dialog
+            open={openDeleteDialog}
+            onClose={handleCloseDeleteDialog}
+            aria-labelledby="alert-dialog-title"
+            aria-describedby="alert-dialog-description"
+          >
+            <DialogTitle id="alert-dialog-title">Delete All Transactions?</DialogTitle>
+            <DialogContent>
+              <DialogContentText id="alert-dialog-description">
+                Are you sure you want to delete all transactions for {monthName} {selectedYear}? This action cannot be undone.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={handleCloseDeleteDialog} disabled={isDeleting}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleDeleteMonthTransactions}
+                color="error"
+                variant="contained"
+                disabled={isDeleting}
+              >
+                {isDeleting ? 'Deleting...' : 'Delete'}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </Paper>
+
+        {/* Snackbar for feedback */}
+        <Snackbar
+          open={snackbar.open}
+          autoHideDuration={6000}
+          onClose={handleCloseSnackbar}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        >
+          <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} sx={{ width: '100%' }}>
+            {snackbar.message}
+          </Alert>
+        </Snackbar>
       </Container>
     </Box>
   );

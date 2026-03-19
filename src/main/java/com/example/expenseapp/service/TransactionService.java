@@ -133,6 +133,10 @@ public class TransactionService {
         return summary;
     }
 
+    public void deleteTransactionsByMonth(int year, int month) {
+        transactionRepository.deleteByYearAndMonth(year, month);
+    }
+
     public void deleteAllTransactions() {
         transactionRepository.deleteAll();
     }

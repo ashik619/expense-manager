@@ -71,6 +71,20 @@ public class TransactionController {
         }
     }
 
+    // DELETE /api/transactions/month - clears all transactions for a specific month and year
+    @DeleteMapping("/month")
+    public ResponseEntity<String> deleteTransactionsByMonth(
+            @RequestParam(name = "year") int year,
+            @RequestParam(name = "month") int month) {
+        try {
+            transactionService.deleteTransactionsByMonth(year, month);
+            return ResponseEntity.ok("Transactions for " + year + "-" + month + " deleted successfully.");
+        } catch (Exception e) {
+            // Log the exception properly in a real application
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error deleting transactions for month: " + e.getMessage());
+        }
+    }
+
     // DELETE /api/transactions - clears all transactions
     @DeleteMapping
     public ResponseEntity<String> deleteAllTransactions() {
