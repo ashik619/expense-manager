@@ -31,6 +31,7 @@ interface Transaction {
   id?: number;
   transactionDate: string;
   particulars: string;
+  merchant?: string;
   debit?: number;
   credit?: number;
   balance?: number;
@@ -133,7 +134,7 @@ function App() {
 
   const columns: GridColDef[] = [
     { field: 'transactionDate', headerName: 'Date', width: 120 },
-    { field: 'particulars', headerName: 'Particulars', width: 200, flex: 1 },
+    { field: 'merchant', headerName: 'Merchant', width: 150, flex: 0.75 },
     {
       field: 'debit',
       headerName: 'Debit',

@@ -29,6 +29,7 @@
 | transactionDate | LocalDate | Date of transaction |
 | valueDate | LocalDate | Value date |
 | particulars | String | Transaction description |
+| merchant | String | Extracted merchant name from particulars (4th segment split by '/') |
 | chequeNo | String | Cheque number (nullable) |
 | debit | BigDecimal | Debit amount (0 if null) |
 | credit | BigDecimal | Credit amount (0 if null) |
@@ -40,11 +41,12 @@
 
 ## 4. API Endpoints
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | /api/transactions/upload | Upload and parse Excel file |
+| Method | Endpoint                  | Description                                                  |
+|--------|---------------------------|--------------------------------------------------------------|
+| POST | /api/transactions/upload  | Upload and parse Excel file                                  |
 | GET | /api/transactions/monthly | Get monthly transactions for a specific month (debit/credit) |
-| DELETE | /api/transactions | Clear all transactions |
+| DELETE | /api/transactions         | Clear all transactions                                       |
+| DELETE | /api/transactions/month   | Clear all transactions in specific month                     |
 
 ---
 
@@ -118,3 +120,56 @@
 8. ✅ Responsive design works on mobile
 9. ✅ Error handling for invalid files
 11. ✅ Unit tests are implemented for backend services, aiming for a minimum of 70% code coverage.
+
+## 🧩 Feature: Merchant Extraction (NEW)
+
+### Description
+Extract merchant name from the `particulars` field during Excel parsing and store it separately.
+
+---
+
+### Requirements
+- Extract merchant name from `particulars`
+- Format: split string by '/'
+- Merchant name = 4th segment (index 3)
+- Store extracted value in new field `merchant`
+
+---
+
+### Data Model Update
+
+#### Transaction Entity बदलाव
+- Add new field:
+    - merchant (String)
+
+- Remove existing field:
+    - particulars (String)
+
+---
+
+### Processing Logic
+
+- During Excel parsing:
+    1. Read `particulars`
+    2. Split using '/'
+    3. Extract 4th element
+    4. Trim and store in `merchant`
+    5. If extraction fails → set `merchant = "UNKNOWN"`
+
+---
+
+### Edge Cases
+- Less than 4 segments → merchant = "UNKNOWN"
+- Null or empty `particulars`
+- Unexpected format changes
+
+---
+
+### Impact Analysis
+
+- Affects: File parsing logic (Apache POI processing)
+- No changes to existing APIs
+- Backward compatible
+- Existing data will have null merchant unless backfilled
+
+---

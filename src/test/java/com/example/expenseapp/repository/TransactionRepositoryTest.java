@@ -2,6 +2,7 @@ package com.example.expenseapp.repository;
 
 import com.example.expenseapp.model.Transaction;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -33,18 +34,42 @@ class TransactionRepositoryTest {
     private final String particulars1 = "Groceries";
     private final String particulars2 = "Utilities";
 
+    @BeforeEach
+    void setUp() {
+        // Clean up the database before each test to ensure test isolation
+        transactionRepository.deleteAll();
+    }
+
     // Helper to create a transaction for testing
     private Transaction createTestTransaction(LocalDate transactionDate, String particulars, BigDecimal debit, BigDecimal credit) {
         Transaction t = new Transaction();
         t.setTransactionDate(transactionDate);
         t.setValueDate(transactionDate); // For simplicity in tests
         t.setParticulars(particulars);
+        t.setMerchant(extractMerchantFromParticulars(particulars)); // Extract merchant from particulars
         t.setDebit(debit);
         t.setCredit(credit);
         t.setBalance(debit.add(credit)); // Simplified balance for test
         t.setImportBatchId(java.util.UUID.randomUUID().toString());
         t.setCreatedAt(LocalDateTime.now());
         return t;
+    }
+
+    // Helper to extract merchant from particulars (mimics service logic)
+    private String extractMerchantFromParticulars(String particulars) {
+        if (particulars == null || particulars.trim().isEmpty()) {
+            return "UNKNOWN";
+        }
+        try {
+            String[] segments = particulars.split("/");
+            if (segments.length >= 4) {
+                String merchant = segments[3].trim();
+                return merchant.isEmpty() ? "UNKNOWN" : merchant;
+            }
+            return "UNKNOWN";
+        } catch (Exception e) {
+            return "UNKNOWN";
+        }
     }
 
     @Test

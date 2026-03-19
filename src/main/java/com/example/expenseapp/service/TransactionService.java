@@ -6,6 +6,7 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
@@ -80,6 +81,7 @@ public class TransactionService {
                     transaction.setTransactionDate(parseDate(row.getCell(TRANSACTION_DATE_COL)));
                     transaction.setValueDate(parseDate(row.getCell(VALUE_DATE_COL)));
                     transaction.setParticulars(getStringValue(row.getCell(PARTICULARS_COL)));
+                    transaction.setMerchant(extractMerchantFromParticulars(transaction.getParticulars()));
                     transaction.setChequeNo(getStringValue(row.getCell(CHEQUE_NO_COL)));
                     transaction.setDebit(getBigDecimalValue(row.getCell(DEBIT_COL)));
                     transaction.setCredit(getBigDecimalValue(row.getCell(CREDIT_COL)));
@@ -133,6 +135,7 @@ public class TransactionService {
         return summary;
     }
 
+    @Transactional
     public void deleteTransactionsByMonth(int year, int month) {
         transactionRepository.deleteByYearAndMonth(year, month);
     }
@@ -191,6 +194,25 @@ public class TransactionService {
                debit + "|" +
                credit;
     }
+
+    private String extractMerchantFromParticulars(String particulars) {
+        if (particulars == null || particulars.trim().isEmpty()) {
+            return "UNKNOWN";
+        }
+
+        try {
+            String[] segments = particulars.split("/");
+            if (segments.length >= 4) {
+                String merchant = segments[3].trim();
+                return merchant.isEmpty() ? "UNKNOWN" : merchant;
+            }
+            return "UNKNOWN";
+        } catch (Exception e) {
+            System.err.println("Error extracting merchant from particulars: " + particulars + " - " + e.getMessage());
+            return "UNKNOWN";
+        }
+    }
+
     private BigDecimal getBigDecimalValue(Cell cell) {
         if (cell == null) return BigDecimal.ZERO;
         switch (cell.getCellType()) {

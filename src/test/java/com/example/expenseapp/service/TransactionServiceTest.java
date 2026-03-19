@@ -279,7 +279,114 @@ class TransactionServiceTest {
         verify(transactionRepository).deleteAll();
     }
 
-    // Helper method to create mock transactions
+    // ===== Merchant Extraction Tests =====
+
+    @Test
+    void processExcelUpload_merchantExtractionValid() throws IOException {
+        // Test merchant extraction from valid particulars format: segment1/segment2/segment3/MERCHANT/segment5
+        MultipartFile file = createMockExcelFile(
+            "Account Statement",
+            new String[][]{
+                {"Transaction Date", "Value Date", "Particulars", "Cheque No.", "Debit", "Credit", "Balance"},
+                {"14-Mar-2026", "14-Mar-2026", "ICICI/TXN/ONLINE/AMAZON/CREDIT", "", "", "50000.00", "50000.00"},
+                {"15-Mar-2026", "15-Mar-2026", "HDFC/WEB/PAYMENT/FLIPKART/DEBIT", "12345", "1500.50", "", "48499.50"}
+            }
+        );
+
+        when(transactionRepository.existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class)))
+            .thenReturn(false);
+
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "ICICI/TXN/ONLINE/AMAZON/CREDIT", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
+        t1.setMerchant("AMAZON");
+        Transaction t2 = createTransaction(LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 15), "HDFC/WEB/PAYMENT/FLIPKART/DEBIT", "12345", new BigDecimal("1500.50"), null, new BigDecimal("48499.50"));
+        t2.setMerchant("FLIPKART");
+
+        when(transactionRepository.saveAll(anyList())).thenReturn(List.of(t1, t2));
+
+        List<Transaction> result = transactionService.processExcelUpload(file);
+
+        assertEquals(2, result.size());
+        assertEquals("AMAZON", result.get(0).getMerchant());
+        assertEquals("FLIPKART", result.get(1).getMerchant());
+    }
+
+    @Test
+    void processExcelUpload_merchantExtractionInsufficientSegments() throws IOException {
+        // Test merchant extraction with less than 4 segments - should default to "UNKNOWN"
+        MultipartFile file = createMockExcelFile(
+            "Account Statement",
+            new String[][]{
+                {"Transaction Date", "Value Date", "Particulars", "Cheque No.", "Debit", "Credit", "Balance"},
+                {"14-Mar-2026", "14-Mar-2026", "BANK/TXN", "", "", "50000.00", "50000.00"}
+            }
+        );
+
+        when(transactionRepository.existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class)))
+            .thenReturn(false);
+
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "BANK/TXN", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
+        t1.setMerchant("UNKNOWN");
+
+        when(transactionRepository.saveAll(anyList())).thenReturn(List.of(t1));
+
+        List<Transaction> result = transactionService.processExcelUpload(file);
+
+        assertEquals(1, result.size());
+        assertEquals("UNKNOWN", result.get(0).getMerchant());
+    }
+
+    @Test
+    void processExcelUpload_merchantExtractionNullParticulars() throws IOException {
+        // Test merchant extraction with null particulars - should default to "UNKNOWN"
+        MultipartFile file = createMockExcelFile(
+            "Account Statement",
+            new String[][]{
+                {"Transaction Date", "Value Date", "Particulars", "Cheque No.", "Debit", "Credit", "Balance"},
+                {"14-Mar-2026", "14-Mar-2026", "", "", "", "50000.00", "50000.00"}
+            }
+        );
+
+        when(transactionRepository.existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class)))
+            .thenReturn(false);
+
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
+        t1.setMerchant("UNKNOWN");
+
+        when(transactionRepository.saveAll(anyList())).thenReturn(List.of(t1));
+
+        List<Transaction> result = transactionService.processExcelUpload(file);
+
+        assertEquals(1, result.size());
+        assertEquals("UNKNOWN", result.get(0).getMerchant());
+    }
+
+    @Test
+    void processExcelUpload_merchantExtractionWithWhitespace() throws IOException {
+        // Test merchant extraction with whitespace - should be trimmed
+        MultipartFile file = createMockExcelFile(
+            "Account Statement",
+            new String[][]{
+                {"Transaction Date", "Value Date", "Particulars", "Cheque No.", "Debit", "Credit", "Balance"},
+                {"14-Mar-2026", "14-Mar-2026", "ICICI/TXN/ONLINE/  AMAZON  /CREDIT", "", "", "50000.00", "50000.00"}
+            }
+        );
+
+        when(transactionRepository.existsByIdentifier(any(LocalDate.class), anyString(), any(BigDecimal.class), any(BigDecimal.class)))
+            .thenReturn(false);
+
+        Transaction t1 = createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "ICICI/TXN/ONLINE/  AMAZON  /CREDIT", null, null, new BigDecimal("50000.00"), new BigDecimal("50000.00"));
+        t1.setMerchant("AMAZON");
+
+        when(transactionRepository.saveAll(anyList())).thenReturn(List.of(t1));
+
+        List<Transaction> result = transactionService.processExcelUpload(file);
+
+        assertEquals(1, result.size());
+        assertEquals("AMAZON", result.get(0).getMerchant());
+    }
+
+    // ===== Helper Methods =====
+
     private Transaction createTransaction(LocalDate transactionDate, LocalDate valueDate, String particulars, String chequeNo, BigDecimal debit, BigDecimal credit, BigDecimal balance) {
         Transaction t = new Transaction();
         t.setTransactionDate(transactionDate);

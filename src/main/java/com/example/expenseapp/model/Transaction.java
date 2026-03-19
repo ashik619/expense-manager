@@ -23,6 +23,9 @@ public class Transaction {
     @Column(name = "particulars", nullable = false)
     private String particulars;
 
+    @Column(name = "merchant")
+    private String merchant;
+
     @Column(name = "cheque_no")
     private String chequeNo;
 
