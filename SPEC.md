@@ -121,7 +121,7 @@
 9. ✅ Error handling for invalid files
 11. ✅ Unit tests are implemented for backend services, aiming for a minimum of 70% code coverage.
 
-## 🧩 Feature: Merchant Extraction (NEW)
+## 🧩 Feature: Merchant Extraction
 
 ### Description
 Extract merchant name from the `particulars` field during Excel parsing and store it separately.
@@ -138,7 +138,7 @@ Extract merchant name from the `particulars` field during Excel parsing and stor
 
 ### Data Model Update
 
-#### Transaction Entity बदलाव
+#### Transaction Entity
 - Add new field:
     - merchant (String)
 
@@ -173,3 +173,59 @@ Extract merchant name from the `particulars` field during Excel parsing and stor
 - Existing data will have null merchant unless backfilled
 
 ---
+
+## 🧩 Feature: Transaction Category (NEW)
+
+### Description
+Ability to categorize the transactions.
+
+---
+
+### Requirements
+- Add transactions to a category based on Merchant name.
+- Ability to creat a new category and update and existing category.
+- A category should have capability to add multiple Merchant names in it.
+- During a category creation/updation all transaction should be scanned and updated if it has a matching Merchant name.
+- when new transactions are added, check which category it belongs and set the category accordingly or default to NULL.
+- User should have the ability to manually set a category to a transaction from the the transactions table in the UI. 
+- When the user manually set a category to a transaction, the category should be updated with that transaction's 'Merchant name'
+
+---
+
+### Data Model Update
+
+#### Category Entity(New)
+- CategoryName(String)
+- MerchantList(Text Array)
+
+#### Transaction Entity
+- Add new field:
+    - Category (ManyToOne Reference to Category table)(Nullable)
+
+---
+
+### Processing Logic
+
+#### Category Creation
+- New Category creation with Category name and Multiple Merchant names
+- When a new category is created or updated scan all transaction to see if it has a matching Merchant name. 
+- update the matching transaction's category as the created/updated category. 
+
+#### Uploading transactions
+- When new transactions are uploaded check each transaction to see if there is a matching category and set the category otherwise set as NULL.
+
+#### Manually setting category to transactions
+- add an action in each transaction which can update the transactions category by opening a dialog with category selector.
+- In the backend service layer, set the category to the transaction and update the category by adding the transaction's merchant name into the category's MerchantList field
+
+### API Endpoints
+
+- POST /api/categories
+- GET /api/categories
+- PUT /api/categories/{id}
+
+
+### Impact Analysis
+
+- Existing transaction data will have null category.
+- Add a new field in UI to show the transaction category.
