@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+@CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/categories")
-@CrossOrigin(origins = "http://localhost:5173")
 public class CategoryController {
 
     @Autowired
@@ -23,7 +23,6 @@ public class CategoryController {
      * Request body: { "categoryName": "Groceries", "merchants": ["AMAZON", "FLIPKART"] }
      */
     @PostMapping
-    @CrossOrigin(origins = "*")
     public ResponseEntity<?> createCategory(@RequestBody Map<String, Object> request) {
         try {
             String categoryName = (String) request.get("categoryName");

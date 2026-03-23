@@ -6,11 +6,9 @@ import theme from './theme/theme';
 import App from './App.tsx';
 
 ReactDOM.createRoot(document.getElementById('app')!).render(
-  <React.StrictMode>
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <App />
-    </ThemeProvider>
-  </React.StrictMode>,
+  <ThemeProvider theme={theme}>
+    <CssBaseline />
+    <App />
+  </ThemeProvider>,
 );
 
