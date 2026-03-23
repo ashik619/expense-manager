@@ -2,6 +2,7 @@ package com.example.expenseapp.controller;
 
 import com.example.expenseapp.model.Transaction;
 import com.example.expenseapp.service.TransactionService;
+import com.example.expenseapp.service.CategoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +24,9 @@ public class TransactionController {
     @Autowired
     private TransactionService transactionService;
 
+    @Autowired
+    private CategoryService categoryService;
+
     @PostMapping(value = "/upload", consumes = "multipart/form-data")
     @io.swagger.v3.oas.annotations.Operation(summary = "Upload an Excel file containing transaction data.",
             requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(
@@ -31,10 +35,10 @@ public class TransactionController {
     public ResponseEntity<?> uploadFile(@RequestParam("file") MultipartFile file) {
         try {
             List<Transaction> transactions = transactionService.processExcelUpload(file);
-            // After upload, also fetch transactions for the current month for dashboard display
-            // This assumes the default month/year will be used if not specified by frontend
-            // A more robust solution might involve the frontend specifying the month/year to fetch after upload.
-            return ResponseEntity.ok(transactions);
+            java.util.List<com.example.expenseapp.dto.TransactionDto> transactionDtos = transactions.stream()
+                    .map(com.example.expenseapp.util.DtoMapper::toTransactionDto)
+                    .collect(java.util.stream.Collectors.toList());
+            return ResponseEntity.ok(transactionDtos);
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error processing file: " + e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -49,8 +53,8 @@ public class TransactionController {
             @RequestParam(name = "month") int month) {
         try {
             // Fetch the list of transactions for the specified month and year
-            List<Transaction> transactions = transactionService.getTransactionsByMonth(year, month);
-            return ResponseEntity.ok(transactions);
+            java.util.List<com.example.expenseapp.dto.TransactionDto> transactionDtos = transactionService.getTransactionsByMonthDto(year, month);
+            return ResponseEntity.ok(transactionDtos);
         } catch (Exception e) {
             // Log the exception properly in a real application
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error retrieving transactions for month: " + e.getMessage());
@@ -94,6 +98,26 @@ public class TransactionController {
         } catch (Exception e) {
             // Log the exception properly in a real application
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error deleting transactions: " + e.getMessage());
+        }
+    }
+
+    // POST /api/transactions/{id}/category - assign category to transaction
+    @PostMapping("/{id}/category")
+    public ResponseEntity<?> assignCategoryToTransaction(
+            @PathVariable Long id,
+            @RequestBody Map<String, Long> request) {
+        try {
+            Long categoryId = request.get("categoryId");
+            if (categoryId == null) {
+                return ResponseEntity.badRequest().body("Category ID is required.");
+            }
+            Transaction transaction = categoryService.assignCategoryToTransaction(id, categoryId);
+            com.example.expenseapp.dto.TransactionDto dto = com.example.expenseapp.util.DtoMapper.toTransactionDto(transaction);
+            return ResponseEntity.ok(dto);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error assigning category: " + e.getMessage());
         }
     }
 }

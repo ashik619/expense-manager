@@ -30,5 +30,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query("DELETE FROM Transaction t WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month")
     void deleteByYearAndMonth(@Param("year") int year, @Param("month") int month);
 
+    // Find transactions with null category
+    @Query("SELECT t FROM Transaction t WHERE t.category IS NULL")
+    List<Transaction> findByNullCategory();
+
+    // Find transactions by category id
+    @Query("SELECT t FROM Transaction t WHERE t.category.id = :categoryId")
+    List<Transaction> findByCategoryId(@Param("categoryId") Long categoryId);
+
     // deleteAll() is inherited from JpaRepository
 }

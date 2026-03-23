@@ -30,6 +30,7 @@
 | valueDate | LocalDate | Value date |
 | particulars | String | Transaction description |
 | merchant | String | Extracted merchant name from particulars (4th segment split by '/') |
+| category | Category (FK) | Reference to Category (nullable) - for transaction classification |
 | chequeNo | String | Cheque number (nullable) |
 | debit | BigDecimal | Debit amount (0 if null) |
 | credit | BigDecimal | Credit amount (0 if null) |
@@ -37,16 +38,43 @@
 | importBatchId | String | Identifier for deduplication |
 | createdAt | LocalDateTime | Record creation time |
 
+### Category Entity
+| Field | Type | Description |
+|-------|------|-------------|
+| id | Long (PK) | Auto-generated ID |
+| categoryName | String | Unique category name (e.g., "Groceries", "Utilities") |
+| merchants | MerchantCategory[] | One-to-many relationship to MerchantCategory |
+| createdAt | LocalDateTime | Record creation time |
+
+### MerchantCategory Entity (Junction Table)
+| Field | Type | Description |
+|-------|------|-------------|
+| id | Long (PK) | Auto-generated ID |
+| merchant | String | Merchant keyword/name for category matching |
+| category | Category (FK) | Reference to parent Category |
+| createdAt | LocalDateTime | Record creation time |
+| Constraint | Composite Unique | (category_id, merchant) - prevents duplicate merchants per category |
+
 ---
 
 ## 4. API Endpoints
 
-| Method | Endpoint                  | Description                                                  |
-|--------|---------------------------|--------------------------------------------------------------|
-| POST | /api/transactions/upload  | Upload and parse Excel file                                  |
-| GET | /api/transactions/monthly | Get monthly transactions for a specific month (debit/credit) |
-| DELETE | /api/transactions         | Clear all transactions                                       |
-| DELETE | /api/transactions/month   | Clear all transactions in specific month                     |
+### Transaction Endpoints
+| Method | Endpoint                     | Description                                                  |
+|--------|------------------------------|--------------------------------------------------------------|
+| POST   | /api/transactions/upload     | Upload and parse Excel file, auto-categorize transactions   |
+| GET    | /api/transactions/monthly    | Get monthly transactions for a specific month (debit/credit) |
+| POST   | /api/transactions/{id}/category | Assign category to a transaction, add merchant to category |
+| DELETE | /api/transactions            | Clear all transactions                                       |
+| DELETE | /api/transactions/month      | Clear all transactions in specific month                     |
+
+### Category Endpoints
+| Method | Endpoint           | Description                                          |
+|--------|-------------------|------------------------------------------------------|
+| POST   | /api/categories    | Create new category with merchants, auto-categorize transactions |
+| GET    | /api/categories    | Retrieve all categories with their merchant lists   |
+| PUT    | /api/categories/{id} | Update category name and merchants, rescan transactions |
+| DELETE | /api/categories/{id} | Delete category, set transactions to NULL            |
 
 ---
 
@@ -194,38 +222,79 @@ Ability to categorize the transactions.
 
 ### Data Model Update
 
-#### Category Entity(New)
-- CategoryName(String)
-- MerchantList(Text Array)
+#### Category Entity (New)
+- id (Long PK) - Auto-generated ID
+- categoryName (String) - Unique category name
+- merchants (OneToMany) - Relationship to MerchantCategory table
+- createdAt (LocalDateTime) - Record creation time
 
-#### Transaction Entity
+#### MerchantCategory Entity (New Junction Table)
+- id (Long PK) - Auto-generated ID
+- merchant (String) - Merchant name
+- category (ManyToOne) - Reference to Category
+- createdAt (LocalDateTime) - Record creation time
+- Constraint: Composite unique constraint on (category_id, merchant) to prevent duplicate merchants per category
+
+#### Transaction Entity (Updated)
 - Add new field:
-    - Category (ManyToOne Reference to Category table)(Nullable)
+    - category (ManyToOne Reference to Category table) - Nullable, default NULL
 
 ---
 
 ### Processing Logic
 
 #### Category Creation
-- New Category creation with Category name and Multiple Merchant names
-- When a new category is created or updated scan all transaction to see if it has a matching Merchant name. 
-- update the matching transaction's category as the created/updated category. 
+- Create a new Category with categoryName and list of merchants
+- Automatically scan all uncategorized transactions to find matches
+- Transaction matching uses **partial/contains logic**: transaction merchant must contain (case-sensitive) any merchant keyword in the category
+  - Example: Category "Groceries" with merchant "AMAZON" matches a transaction with merchant "AMAZON PAY STORE"
+- Update matching transactions' category field to the newly created category
 
-#### Uploading transactions
-- When new transactions are uploaded check each transaction to see if there is a matching category and set the category otherwise set as NULL.
+#### Category Update
+- Update existing category name and merchants list
+- Remove all previous merchants from the category
+- Add new merchants to the category
+- Reset category to NULL for all previously categorized transactions from this category
+- Rescan all uncategorized transactions for matches with the updated merchant list
 
-#### Manually setting category to transactions
-- add an action in each transaction which can update the transactions category by opening a dialog with category selector.
-- In the backend service layer, set the category to the transaction and update the category by adding the transaction's merchant name into the category's MerchantList field
+#### Category Deletion
+- Delete the category
+- Set category field to NULL for all transactions that were assigned to this category
+
+#### Uploading New Transactions
+- When new transactions are uploaded, extract merchant name from particulars field
+- For each transaction, check all categories to find a matching category using partial merchant matching
+- If a match is found, assign the transaction to that category
+- If no match is found, leave category as NULL
+
+#### Manually Assigning Category to Transaction
+- User can assign a category to a transaction via UI action button
+- In backend, set the category on the transaction
+- Check if the transaction's merchant already exists in the category's merchant list
+- If merchant does not already exist, add it to the category (prevent duplicates)
+  - This allows users to expand a category's merchant rules through manual assignment
 
 ### API Endpoints
 
-- POST /api/categories
-- GET /api/categories
-- PUT /api/categories/{id}
+- **POST /api/categories** - Create new category with merchants, auto-categorizes matching transactions
+- **GET /api/categories** - Retrieve all categories with their merchant lists
+- **PUT /api/categories/{id}** - Update category name and merchants, rescans and re-categorizes transactions
+- **DELETE /api/categories/{id}** - Delete category, sets transactions to NULL
+- **POST /api/transactions/{id}/category** - Manually assign category to a transaction
 
+### Matching Strategy
+
+- **Merchant Matching**: Partial/contains match (case-sensitive)
+  - "AMAZON" matches "AMAZON PAY", "AMAZON FRESH", "AMAZON PAY STORE"
+  - "UBER" matches "UBER", "UBER EATS"
+  - Not case-insensitive to avoid false positives
+- **Auto-categorization Priority**: First matching category wins (assigned only to one category)
+- **No Default Category**: Unmatched transactions remain with NULL category
 
 ### Impact Analysis
 
-- Existing transaction data will have null category.
-- Add a new field in UI to show the transaction category.
+- Existing transaction data will have NULL category
+- Database migration (V2.0) creates category and merchant_category tables with proper constraints
+- Add category column in UI transaction table to display the assigned category
+- Frontend supports category assignment via dialog selector component
+- Backward compatible: existing API endpoints and transaction functionality unchanged

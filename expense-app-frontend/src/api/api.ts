@@ -63,3 +63,62 @@ export const clearTransactions = async () => {
     throw error;
   }
 };
+
+// Category API endpoints
+
+export const getCategories = async () => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/categories`);
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching categories:", error);
+    throw error;
+  }
+};
+
+export const createCategory = async (categoryName: string, merchants: string[]) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/categories`, {
+      categoryName,
+      merchants
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error creating category:", error);
+    throw error;
+  }
+};
+
+export const updateCategory = async (id: number, categoryName: string, merchants: string[]) => {
+  try {
+    const response = await axios.put(`${API_BASE_URL}/api/categories/${id}`, {
+      categoryName,
+      merchants
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error updating category:", error);
+    throw error;
+  }
+};
+
+export const deleteCategory = async (id: number) => {
+  try {
+    await axios.delete(`${API_BASE_URL}/api/categories/${id}`);
+  } catch (error) {
+    console.error("Error deleting category:", error);
+    throw error;
+  }
+};
+
+export const assignCategoryToTransaction = async (transactionId: number, categoryId: number) => {
+  try {
+    const response = await axios.post(`${API_BASE_URL}/api/transactions/${transactionId}/category`, {
+      categoryId
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error assigning category to transaction:", error);
+    throw error;
+  }
+};

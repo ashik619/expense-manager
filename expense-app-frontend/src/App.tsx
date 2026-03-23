@@ -21,20 +21,37 @@ import {
   Button,
   Snackbar,
   Alert,
+  TextField,
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import AddIcon from '@mui/icons-material/Add';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import UploadZone from './components/UploadZone';
-import { getMonthlyTransactions, getMonthlySummary, deleteMonthTransactions } from './api/api';
+import {
+  getMonthlyTransactions,
+  getMonthlySummary,
+  deleteMonthTransactions,
+  getCategories,
+  createCategory,
+  deleteCategory,
+  assignCategoryToTransaction,
+} from './api/api';
 
 interface Transaction {
   id?: number;
   transactionDate: string;
   particulars: string;
   merchant?: string;
+  category?: Category;
   debit?: number;
   credit?: number;
   balance?: number;
+}
+
+interface Category {
+  id: number;
+  categoryName: string;
+  merchants?: string[];
 }
 
 interface MonthlySummary {
@@ -54,6 +71,13 @@ function App() {
     message: '',
     severity: 'success',
   });
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryMerchants, setNewCategoryMerchants] = useState('');
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [assignTxId, setAssignTxId] = useState<number | null>(null);
+  const [assignCategoryId, setAssignCategoryId] = useState<number | null>(null);
 
   const handleFileUpload = async (_file: File) => {
     try {
@@ -132,9 +156,108 @@ function App() {
     fetchMonthlySummary(selectedYear, selectedMonth);
   }, [selectedYear, selectedMonth]);
 
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const data = await getCategories();
+        setCategories(data);
+      } catch (error) {
+        console.error('Error fetching categories:', error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+
+  const handleAddCategory = async () => {
+    if (!newCategoryName.trim()) {
+      setSnackbar({ open: true, message: 'Category name is required.', severity: 'error' });
+      return;
+    }
+
+    try {
+      await createCategory(newCategoryName.trim(), newCategoryMerchants.split(',').map((m) => m.trim()).filter(Boolean));
+      setSnackbar({ open: true, message: 'Category created successfully', severity: 'success' });
+      setNewCategoryName('');
+      setNewCategoryMerchants('');
+      const data = await getCategories();
+      setCategories(data);
+      fetchTransactionsForMonth(selectedYear, selectedMonth);
+    } catch (error) {
+      console.error('Error creating category:', error);
+      setSnackbar({ open: true, message: 'Failed to create category', severity: 'error' });
+    }
+  };
+
+  const handleDeleteCategory = async (id: number) => {
+    try {
+      await deleteCategory(id);
+      setSnackbar({ open: true, message: 'Category deleted', severity: 'success' });
+      const data = await getCategories();
+      setCategories(data);
+      fetchTransactionsForMonth(selectedYear, selectedMonth);
+    } catch (error) {
+      console.error('Error deleting category:', error);
+      setSnackbar({ open: true, message: 'Failed to delete category', severity: 'error' });
+    }
+  };
+
+  const handleOpenAssignDialog = (txId: number) => {
+    setAssignTxId(txId);
+    setAssignCategoryId(null);
+    setAssignDialogOpen(true);
+  };
+
+  const handleCloseAssignDialog = () => {
+    setAssignDialogOpen(false);
+  };
+
+  const handleAssignCategory = async () => {
+    if (assignTxId == null || assignCategoryId == null) {
+      setSnackbar({ open: true, message: 'Please select a category for assignment', severity: 'error' });
+      return;
+    }
+
+    try {
+      await assignCategoryToTransaction(assignTxId, assignCategoryId);
+      setSnackbar({ open: true, message: 'Category assigned to transaction', severity: 'success' });
+      setAssignDialogOpen(false);
+      fetchTransactionsForMonth(selectedYear, selectedMonth);
+      const data = await getCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error('Error assigning category to transaction:', error);
+      setSnackbar({ open: true, message: 'Failed to assign category', severity: 'error' });
+    }
+  };
+
   const columns: GridColDef[] = [
     { field: 'transactionDate', headerName: 'Date', width: 120 },
     { field: 'merchant', headerName: 'Merchant', width: 150, flex: 0.75 },
+    {
+      field: 'category',
+      headerName: 'Category',
+      width: 140,
+      valueGetter: (value: Category | undefined) => {
+        return value?.categoryName || '-';
+      },
+    },
+    {
+      field: 'assign',
+      headerName: 'Assign',
+      width: 130,
+      renderCell: (params) => (
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={() => handleOpenAssignDialog(params.row.id)}
+        >
+          Assign
+        </Button>
+      ),
+      sortable: false,
+      filterable: false,
+    },
     {
       field: 'debit',
       headerName: 'Debit',
@@ -329,6 +452,81 @@ function App() {
               </Button>
             </DialogActions>
           </Dialog>
+
+          <Dialog open={assignDialogOpen} onClose={handleCloseAssignDialog}>
+            <DialogTitle>Assign Category to Transaction</DialogTitle>
+            <DialogContent>
+              <FormControl fullWidth sx={{ mt: 1 }}>
+                <InputLabel id="assign-category-select-label">Category</InputLabel>
+                <Select
+                  labelId="assign-category-select-label"
+                  value={assignCategoryId ?? ''}
+                  label="Category"
+                  onChange={(event) => setAssignCategoryId(Number(event.target.value))}
+                >
+                  <MenuItem value="">Select category</MenuItem>
+                  {categories.map((category) => (
+                    <MenuItem key={category.id} value={category.id}>
+                      {category.categoryName}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={handleCloseAssignDialog}>Cancel</Button>
+              <Button onClick={handleAssignCategory} variant="contained" disabled={!assignCategoryId}>
+                Assign
+              </Button>
+            </DialogActions>
+          </Dialog>
+        </Paper>
+
+        <Paper sx={{ p: 3, mt: 4, borderRadius: 2 }}>
+          <Typography variant="h5" component="h2" sx={{ mb: 2, fontWeight: 600 }}>
+            Category Manager
+          </Typography>
+
+          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 3 }}>
+            <TextField
+              value={newCategoryName}
+              onChange={(event) => setNewCategoryName(event.target.value)}
+              label="Category Name"
+              size="small"
+            />
+            <TextField
+              value={newCategoryMerchants}
+              onChange={(event) => setNewCategoryMerchants(event.target.value)}
+              label="Merchants (comma-separated)"
+              size="small"
+              sx={{ minWidth: 240 }}
+            />
+            <Button variant="contained" startIcon={<AddIcon />} onClick={handleAddCategory}>
+              Add Category
+            </Button>
+          </Box>
+
+          {categories.length > 0 ? (
+            <Box>
+              {categories.map((category) => (
+                <Paper key={category.id} sx={{ p: 1, mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Box>
+                    <Typography sx={{ fontWeight: 600 }}>
+                      {category.categoryName}
+                    </Typography>
+                    <Typography sx={{ color: 'text.secondary' }}>
+                      Merchants: {category.merchants?.join(', ') || 'None'}
+                    </Typography>
+                  </Box>
+                  <Button color="error" size="small" onClick={() => handleDeleteCategory(category.id)}>
+                    Delete
+                  </Button>
+                </Paper>
+              ))}
+            </Box>
+          ) : (
+            <Typography color="textSecondary">No categories created yet.</Typography>
+          )}
         </Paper>
 
         {/* Snackbar for feedback */}

@@ -26,6 +26,11 @@ public class Transaction {
     @Column(name = "merchant")
     private String merchant;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties({"merchants"})
+    private Category category;
+
     @Column(name = "cheque_no")
     private String chequeNo;
 

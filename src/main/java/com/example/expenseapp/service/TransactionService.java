@@ -32,6 +32,9 @@ public class TransactionService {
     @Autowired
     private TransactionRepository transactionRepository;
 
+    @Autowired(required = false)
+    private CategoryService categoryService;
+
     private static final String SHEET_NAME = "Account Statement";
     private static final int DATA_START_ROW = 21; // 0-indexed, so row 22 is index 21
 
@@ -108,11 +111,26 @@ public class TransactionService {
             throw new IOException("Error reading Excel file: " + e.getMessage());
         }
 
-        return transactionRepository.saveAll(transactionsToSave);
+        List<Transaction> savedTransactions = transactionRepository.saveAll(transactionsToSave);
+
+        // Categorize transactions if CategoryService is available
+        if (categoryService != null) {
+            for (Transaction transaction : savedTransactions) {
+                categoryService.categorizeTransaction(transaction);
+            }
+        }
+
+        return savedTransactions;
     }
 
     public List<Transaction> getTransactionsByMonth(int year, int month) {
         return transactionRepository.findByYearAndMonth(year, month);
+    }
+
+    public java.util.List<com.example.expenseapp.dto.TransactionDto> getTransactionsByMonthDto(int year, int month) {
+        return getTransactionsByMonth(year, month).stream()
+                .map(com.example.expenseapp.util.DtoMapper::toTransactionDto)
+                .collect(java.util.stream.Collectors.toList());
     }
 
     public Map<String, BigDecimal> getMonthlySummary(int year, int month) {
