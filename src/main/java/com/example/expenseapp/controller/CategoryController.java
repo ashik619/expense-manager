@@ -1,5 +1,6 @@
 package com.example.expenseapp.controller;
 
+import com.example.expenseapp.dto.CategoryDto;
 import com.example.expenseapp.model.Category;
 import com.example.expenseapp.service.CategoryService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +50,7 @@ public class CategoryController {
     @GetMapping
     public ResponseEntity<?> getAllCategories() {
         try {
-            java.util.List<com.example.expenseapp.dto.CategoryDto> categoryDtos = categoryService.getAllCategoryDtos();
+            List<CategoryDto> categoryDtos = categoryService.getAllCategoryDtos();
             return ResponseEntity.ok(categoryDtos);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error retrieving categories: " + e.getMessage());

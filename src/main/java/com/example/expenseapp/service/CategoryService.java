@@ -1,11 +1,13 @@
 package com.example.expenseapp.service;
 
+import com.example.expenseapp.dto.CategoryDto;
 import com.example.expenseapp.model.Category;
 import com.example.expenseapp.model.MerchantCategory;
 import com.example.expenseapp.model.Transaction;
 import com.example.expenseapp.repository.CategoryRepository;
 import com.example.expenseapp.repository.MerchantCategoryRepository;
 import com.example.expenseapp.repository.TransactionRepository;
+import com.example.expenseapp.util.DtoMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,19 +132,19 @@ public class CategoryService {
         return categoryRepository.findAll();
     }
 
-    public java.util.List<com.example.expenseapp.dto.CategoryDto> getAllCategoryDtos() {
+    public List<CategoryDto> getAllCategoryDtos() {
         return getAllCategories().stream()
                 .map(this::toDto)
                 .collect(java.util.stream.Collectors.toList());
     }
 
-    public com.example.expenseapp.dto.CategoryDto toDto(Category category) {
+    public CategoryDto toDto(Category category) {
         if (category == null) {
             return null;
         }
 
-        java.util.List<String> merchantNames = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
-        return com.example.expenseapp.util.DtoMapper.toCategoryDto(category, merchantNames);
+        List<String> merchantNames = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
+        return DtoMapper.toCategoryDto(category, merchantNames);
     }
 
     /**
