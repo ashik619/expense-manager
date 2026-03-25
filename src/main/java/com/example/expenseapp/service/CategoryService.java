@@ -48,88 +48,165 @@ public class CategoryService {
 
         // Add merchants to the category
         for (String merchant : merchants) {
-            if (merchant != null && !merchant.trim().isEmpty()) {
-                MerchantCategory mc = new MerchantCategory();
-                mc.setMerchant(merchant.trim());
-                mc.setCategory(category);
-                mc.setCreatedAt(LocalDateTime.now());
-                merchantCategoryRepository.save(mc);
-            }
+            MerchantCategory merchantCategory = new MerchantCategory();
+            merchantCategory.setCategory(category);
+            merchantCategory.setMerchant(merchant.trim());
+            merchantCategory.setCreatedAt(LocalDateTime.now());
+            merchantCategoryRepository.save(merchantCategory);
         }
 
-        // Auto-categorize matching transactions
-        categorizeMatchingTransactions(category);
+        // Auto-categorize existing transactions
+        List<Transaction> uncategorizedTransactions = transactionRepository.findByNullCategory();
+        for (Transaction transaction : uncategorizedTransactions) {
+            categorizeTransaction(transaction);
+        }
 
         return category;
     }
 
     /**
-     * Update an existing category and rescan/recategorize transactions.
+     * Update an existing category with new merchants and rescale transactions.
      */
     @Transactional
-    public Category updateCategory(Long categoryId, String categoryName, List<String> merchants) {
-        Category category = categoryRepository.findById(categoryId)
-            .orElseThrow(() -> new IllegalArgumentException("Category not found with ID: " + categoryId));
-
-        // Check if new category name conflicts with existing category
-        if (!category.getCategoryName().equals(categoryName)) {
-            if (categoryRepository.findByCategoryName(categoryName).isPresent()) {
-                throw new IllegalArgumentException("Category '" + categoryName + "' already exists.");
-            }
-            category.setCategoryName(categoryName);
+    public Category updateCategory(Long id, String categoryName, List<String> merchants) {
+        Optional<Category> optionalCategory = categoryRepository.findById(id);
+        if (optionalCategory.isEmpty()) {
+            throw new IllegalArgumentException("Category not found with ID: " + id);
         }
 
-        // Remove old merchants
+        Category category = optionalCategory.get();
+
+        // Check if another category with the same name exists
+        Optional<Category> existingCategory = categoryRepository.findByCategoryName(categoryName);
+        if (existingCategory.isPresent() && !existingCategory.get().getId().equals(id)) {
+            throw new IllegalArgumentException("Category '" + categoryName + "' already exists.");
+        }
+
+        category.setCategoryName(categoryName);
+
+        // Remove existing merchants
         merchantCategoryRepository.deleteByCategory(category);
 
         // Add new merchants
         for (String merchant : merchants) {
-            if (merchant != null && !merchant.trim().isEmpty()) {
-                MerchantCategory mc = new MerchantCategory();
-                mc.setMerchant(merchant.trim());
-                mc.setCategory(category);
-                mc.setCreatedAt(LocalDateTime.now());
-                merchantCategoryRepository.save(mc);
+            MerchantCategory merchantCategory = new MerchantCategory();
+            merchantCategory.setCategory(category);
+            merchantCategory.setMerchant(merchant);
+            merchantCategory.setCreatedAt(LocalDateTime.now());
+            merchantCategoryRepository.save(merchantCategory);
+        }
+
+        category = categoryRepository.save(category);
+
+        // Rescale transactions - remove category from transactions that no longer match
+        List<Transaction> categoryTransactions = transactionRepository.findByCategoryId(id);
+        for (Transaction transaction : categoryTransactions) {
+            if (!matchesCategory(transaction, category)) {
+                transaction.setCategory(null);
+                transactionRepository.save(transaction);
             }
         }
 
-        // Reset category on all transactions that were assigned to this category
-        List<Transaction> transactionsInCategory = transactionRepository.findByCategoryId(categoryId);
-        for (Transaction t : transactionsInCategory) {
-            t.setCategory(null);
-            transactionRepository.save(t);
+        // Auto-categorize uncategorized transactions
+        List<Transaction> uncategorizedTransactions = transactionRepository.findByNullCategory();
+        for (Transaction transaction : uncategorizedTransactions) {
+            categorizeTransaction(transaction);
         }
 
-        // Re-categorize transactions with new merchant list
-        categorizeMatchingTransactions(category);
-
-        return categoryRepository.save(category);
+        return category;
     }
 
     /**
-     * Delete a category. Sets category to NULL for all associated transactions.
+     * Delete a category and remove it from all associated transactions.
      */
     @Transactional
-    public void deleteCategory(Long categoryId) {
-        Category category = categoryRepository.findById(categoryId)
-            .orElseThrow(() -> new IllegalArgumentException("Category not found with ID: " + categoryId));
-
-        // Set category to null for all transactions
-        List<Transaction> transactions = transactionRepository.findByCategoryId(categoryId);
-        for (Transaction t : transactions) {
-            t.setCategory(null);
-            transactionRepository.save(t);
+    public void deleteCategory(Long id) {
+        Optional<Category> optionalCategory = categoryRepository.findById(id);
+        if (optionalCategory.isEmpty()) {
+            throw new IllegalArgumentException("Category not found with ID: " + id);
         }
 
-        // Delete the category (merchants cascade delete)
+        Category category = optionalCategory.get();
+
+        // Remove category from all transactions
+        List<Transaction> categoryTransactions = transactionRepository.findByCategoryId(id);
+        for (Transaction transaction : categoryTransactions) {
+            transaction.setCategory(null);
+            transactionRepository.save(transaction);
+        }
+
+        // Delete the category (merchants will be deleted via cascade)
         categoryRepository.delete(category);
     }
 
     /**
-     * Get all categories with their merchants.
+     * Assign a category to a transaction and add the transaction's merchant to the category if not already present.
      */
+    @Transactional
+    public Transaction assignCategoryToTransaction(Long transactionId, Long categoryId) {
+        Optional<Transaction> optionalTransaction = transactionRepository.findById(transactionId);
+        if (optionalTransaction.isEmpty()) {
+            throw new IllegalArgumentException("Transaction not found with ID: " + transactionId);
+        }
+
+        Optional<Category> optionalCategory = categoryRepository.findById(categoryId);
+        if (optionalCategory.isEmpty()) {
+            throw new IllegalArgumentException("Category not found with ID: " + categoryId);
+        }
+
+        Transaction transaction = optionalTransaction.get();
+        Category category = optionalCategory.get();
+
+        transaction.setCategory(category);
+        transaction = transactionRepository.save(transaction);
+
+        // Add merchant to category if not already present
+        if (transaction.getMerchant() != null &&
+            !merchantCategoryRepository.existsByCategoryIdAndMerchant(categoryId, transaction.getMerchant())) {
+            MerchantCategory merchantCategory = new MerchantCategory();
+            merchantCategory.setCategory(category);
+            merchantCategory.setMerchant(transaction.getMerchant());
+            merchantCategory.setCreatedAt(LocalDateTime.now());
+            merchantCategoryRepository.save(merchantCategory);
+        }
+
+        return transaction;
+    }
+
+    /**
+     * Auto-categorize a transaction based on merchant matching.
+     */
+    public void categorizeTransaction(Transaction transaction) {
+        if (transaction.getMerchant() == null || transaction.getMerchant().trim().isEmpty()) {
+            return;
+        }
+
+        List<Category> categories = categoryRepository.findAll();
+        for (Category category : categories) {
+            if (matchesCategory(transaction, category)) {
+                transaction.setCategory(category);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Check if a transaction matches a category based on merchant keywords.
+     */
+    private boolean matchesCategory(Transaction transaction, Category category) {
+        List<String> merchants = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
+        String transactionMerchant = transaction.getMerchant().toUpperCase();
+
+        for (String merchant : merchants) {
+            if (transactionMerchant.contains(merchant.toUpperCase())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+        return categoryRepository.findAllWithMerchants();
     }
 
     public List<CategoryDto> getAllCategoryDtos() {
@@ -143,92 +220,11 @@ public class CategoryService {
             return null;
         }
 
-        List<String> merchantNames = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
+        List<String> merchantNames = category.getMerchants() == null
+                ? java.util.Collections.emptyList()
+                : category.getMerchants().stream()
+                        .map(com.example.expenseapp.model.MerchantCategory::getMerchant)
+                        .collect(java.util.stream.Collectors.toList());
         return DtoMapper.toCategoryDto(category, merchantNames);
-    }
-
-    /**
-     * Assign a category to a transaction and add merchant to category if new.
-     */
-    @Transactional
-    public Transaction assignCategoryToTransaction(Long transactionId, Long categoryId) {
-        Transaction transaction = transactionRepository.findById(transactionId)
-            .orElseThrow(() -> new IllegalArgumentException("Transaction not found with ID: " + transactionId));
-
-        Category category = categoryRepository.findById(categoryId)
-            .orElseThrow(() -> new IllegalArgumentException("Category not found with ID: " + categoryId));
-
-        // Set category on transaction
-        transaction.setCategory(category);
-        transaction = transactionRepository.save(transaction);
-
-        // Add merchant to category if not already present
-        if (transaction.getMerchant() != null && !transaction.getMerchant().isEmpty()) {
-            boolean merchantExists = merchantCategoryRepository.existsByCategoryIdAndMerchant(
-                categoryId, transaction.getMerchant());
-            
-            if (!merchantExists) {
-                MerchantCategory mc = new MerchantCategory();
-                mc.setMerchant(transaction.getMerchant());
-                mc.setCategory(category);
-                mc.setCreatedAt(LocalDateTime.now());
-                merchantCategoryRepository.save(mc);
-            }
-        }
-
-        return transaction;
-    }
-
-    /**
-     * Auto-categorize transactions by matching merchant names.
-     * Uses partial matching: transaction.merchant contains any of category's merchants.
-     */
-    private void categorizeMatchingTransactions(Category category) {
-        List<String> categoryMerchants = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
-        
-        if (categoryMerchants.isEmpty()) {
-            return; // No merchants to match against
-        }
-
-        // Find all uncategorized transactions
-        List<Transaction> uncategorizedTransactions = transactionRepository.findByNullCategory();
-
-        for (Transaction transaction : uncategorizedTransactions) {
-            if (transaction.getMerchant() != null && !transaction.getMerchant().isEmpty()) {
-                // Check if transaction merchant contains any category merchant (partial match)
-                for (String categoryMerchant : categoryMerchants) {
-                    if (transaction.getMerchant().contains(categoryMerchant)) {
-                        transaction.setCategory(category);
-                        transactionRepository.save(transaction);
-                        break; // Only assign to first matching category
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Categorize a single transaction by matching against all categories.
-     * Called during transaction upload.
-     */
-    @Transactional
-    public void categorizeTransaction(Transaction transaction) {
-        if (transaction.getMerchant() == null || transaction.getMerchant().isEmpty() || transaction.getCategory() != null) {
-            return; // Skip if no merchant or already categorized
-        }
-
-        // Get all categories
-        List<Category> categories = categoryRepository.findAll();
-
-        // Try to find a matching category for this transaction
-        for (Category category : categories) {
-            List<String> merchants = merchantCategoryRepository.findMerchantNamesByCategory(category.getId());
-            for (String merchant : merchants) {
-                if (transaction.getMerchant().contains(merchant)) {
-                    transaction.setCategory(category);
-                    return; // Assign to first matching category
-                }
-            }
-        }
     }
 }

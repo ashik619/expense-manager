@@ -22,4 +22,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     // Find category by merchant (exact match)
     @Query("SELECT c FROM Category c JOIN c.merchants m WHERE m.merchant = :merchant")
     Optional<Category> findByMerchant(@Param("merchant") String merchant);
+
+    // Find all categories with merchants eagerly loaded
+    @Query("SELECT DISTINCT c FROM Category c LEFT JOIN FETCH c.merchants")
+    List<Category> findAllWithMerchants();
 }

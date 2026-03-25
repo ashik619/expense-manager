@@ -70,7 +70,6 @@ class CategoryServiceTest {
         when(categoryRepository.save(any(Category.class))).thenReturn(testCategory);
         when(merchantCategoryRepository.save(any(MerchantCategory.class))).thenReturn(new MerchantCategory());
         when(transactionRepository.findByNullCategory()).thenReturn(List.of(testTransaction));
-        when(merchantCategoryRepository.findMerchantNamesByCategory(1L)).thenReturn(merchants);
 
         Category result = categoryService.createCategory("Groceries", merchants);
 
@@ -213,8 +212,8 @@ class CategoryServiceTest {
     @Test
     void getAllCategories() {
         List<Category> categories = List.of(testCategory);
-        
-        when(categoryRepository.findAll()).thenReturn(categories);
+
+        when(categoryRepository.findAllWithMerchants()).thenReturn(categories);
 
         List<Category> result = categoryService.getAllCategories();
 

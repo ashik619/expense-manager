@@ -22,7 +22,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                                @Param("credit") BigDecimal credit);
 
     // Retrieves transactions for a specific month and year.
-    @Query("SELECT t FROM Transaction t WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month ORDER BY t.transactionDate ASC")
+    @Query("SELECT t FROM Transaction t LEFT JOIN FETCH t.category c LEFT JOIN FETCH c.merchants WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month ORDER BY t.transactionDate ASC")
     List<Transaction> findByYearAndMonth(@Param("year") int year, @Param("month") int month);
 
     // Deletes transactions for a specific month and year.
