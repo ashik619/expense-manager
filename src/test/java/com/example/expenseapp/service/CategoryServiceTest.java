@@ -145,12 +145,37 @@ class CategoryServiceTest {
         when(merchantCategoryRepository.existsByCategoryIdAndMerchant(1L, "AMAZON")).thenReturn(false);
         when(transactionRepository.save(any(Transaction.class))).thenReturn(testTransaction);
         when(merchantCategoryRepository.save(any(MerchantCategory.class))).thenReturn(new MerchantCategory());
+        when(transactionRepository.findByNullCategory()).thenReturn(List.of());
 
         Transaction result = categoryService.assignCategoryToTransaction(1L, 1L);
 
         assertNotNull(result);
         assertEquals(testCategory, result.getCategory());
         verify(transactionRepository, times(1)).save(any(Transaction.class));
+        verify(merchantCategoryRepository).save(any(MerchantCategory.class));
+    }
+
+    @Test
+    void assignCategoryToTransaction_assignsMatchingUncategorizedTransactions() {
+        Transaction uncategorized = new Transaction();
+        uncategorized.setId(2L);
+        uncategorized.setMerchant("AMAZON PAY");
+        uncategorized.setCategory(null);
+
+        when(transactionRepository.findById(1L)).thenReturn(Optional.of(testTransaction));
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(testCategory));
+        when(merchantCategoryRepository.existsByCategoryIdAndMerchant(1L, "AMAZON")).thenReturn(false);
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(merchantCategoryRepository.save(any(MerchantCategory.class))).thenReturn(new MerchantCategory());
+        when(transactionRepository.findByNullCategory()).thenReturn(List.of(uncategorized));
+        when(merchantCategoryRepository.findMerchantNamesByCategory(1L)).thenReturn(List.of("AMAZON"));
+
+        Transaction result = categoryService.assignCategoryToTransaction(1L, 1L);
+
+        assertNotNull(result);
+        assertEquals(testCategory, result.getCategory());
+        assertEquals(testCategory, uncategorized.getCategory());
+        verify(transactionRepository, times(2)).save(any(Transaction.class));
         verify(merchantCategoryRepository).save(any(MerchantCategory.class));
     }
 

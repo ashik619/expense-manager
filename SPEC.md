@@ -215,7 +215,7 @@ Ability to categorize the transactions.
 - A category should have capability to add multiple Merchant names in it.
 - During a category creation/updation all transaction should be scanned and updated if it has a matching Merchant name.
 - when new transactions are added, check which category it belongs and set the category accordingly or default to NULL.
-- User should have the ability to manually set a category to a transaction from the the transactions table in the UI. 
+- User should have the ability to manually set a category to a transaction from the transactions table in the UI. 
 - When the user manually set a category to a transaction, the category should be updated with that transaction's 'Merchant name'
 
 ---
@@ -299,7 +299,7 @@ Ability to categorize the transactions.
 - Frontend supports category assignment via dialog selector component
 - Backward compatible: existing API endpoints and transaction functionality unchanged
 
-## 🧩 Feature: Transaction Analytics(New)
+## 🧩 Feature: Transaction Analytics
 
 ### Description
 Build view showing analysis of Transactions. 
@@ -314,3 +314,14 @@ Build view showing analysis of Transactions.
 - Add sorting feature in transactions table view on debit and credit column.
 
 ---
+
+## 🧩 Feature: Manually Assigning Category to Transaction side effect(NEW)
+
+### Description
+When a transaction is assigned with category manually, update other transactions with matching category.
+
+---
+
+### Requirements
+- When a transaction is assigned with category manually, In current state we update that category to include the merchant of that transaction.
+- We need to check if there are any other transaction that matches this category, if yes update those transactions with this category.

@@ -170,7 +170,23 @@ public class CategoryService {
             merchantCategoryRepository.save(merchantCategory);
         }
 
+        // Assign all other uncategorized matching transactions to this category
+        assignMatchingUncategorizedTransactions(category);
+
         return transaction;
+    }
+
+    /**
+     * Assign all uncategorized transactions that match the category by merchant criteria.
+     */
+    private void assignMatchingUncategorizedTransactions(Category category) {
+        List<Transaction> uncategorizedTransactions = transactionRepository.findByNullCategory();
+        for (Transaction transaction : uncategorizedTransactions) {
+            if (matchesCategory(transaction, category)) {
+                transaction.setCategory(category);
+                transactionRepository.save(transaction);
+            }
+        }
     }
 
     /**
