@@ -1,9 +1,11 @@
 package com.example.expenseapp.controller;
 
+import com.example.expenseapp.dto.TransactionDto;
 import com.example.expenseapp.model.Transaction;
 import com.example.expenseapp.service.TransactionService;
 import com.example.expenseapp.service.CategoryService;
 import com.example.expenseapp.dto.CategorySummaryDto;
+import com.example.expenseapp.util.DtoMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -127,7 +129,7 @@ public class TransactionController {
                 return ResponseEntity.badRequest().body("Category ID is required.");
             }
             Transaction transaction = categoryService.assignCategoryToTransaction(id, categoryId);
-            com.example.expenseapp.dto.TransactionDto dto = com.example.expenseapp.util.DtoMapper.toTransactionDto(transaction);
+            TransactionDto dto = DtoMapper.toTransactionDto(transaction);
             return ResponseEntity.ok(dto);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
