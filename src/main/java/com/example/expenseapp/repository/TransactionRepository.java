@@ -1,15 +1,18 @@
 package com.example.expenseapp.repository;
 
 import com.example.expenseapp.model.Transaction;
+import com.example.expenseapp.dto.CategorySummaryDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import jakarta.persistence.Tuple;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -37,6 +40,24 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     // Find transactions by category id
     @Query("SELECT t FROM Transaction t WHERE t.category.id = :categoryId")
     List<Transaction> findByCategoryId(@Param("categoryId") Long categoryId);
+
+    // Get category-wise summary aggregating debit, credit, and transaction count
+    @Query("SELECT NEW com.example.expenseapp.dto.CategorySummaryDto(" +
+            "COALESCE(c.categoryName, 'Uncategorized'), " +
+            "COALESCE(SUM(t.debit), 0), " +
+            "COALESCE(SUM(t.credit), 0), " +
+            "COUNT(t)) " +
+            "FROM Transaction t LEFT JOIN t.category c " +
+            "WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month " +
+            "GROUP BY c.id, c.categoryName " +
+            "ORDER BY COALESCE(SUM(t.debit), 0) + COALESCE(SUM(t.credit), 0) DESC")
+    List<CategorySummaryDto> getCategoryWiseSummary(@Param("year") int year, @Param("month") int month);
+
+    // Get optimized monthly summary with just totals (debit and credit)
+    @Query("SELECT COALESCE(SUM(t.debit), 0) as totalDebit, COALESCE(SUM(t.credit), 0) as totalCredit " +
+            "FROM Transaction t " +
+            "WHERE YEAR(t.transactionDate) = :year AND MONTH(t.transactionDate) = :month")
+    Optional<Tuple> getMonthlySummaryOptimized(@Param("year") int year, @Param("month") int month);
 
     // deleteAll() is inherited from JpaRepository
 }

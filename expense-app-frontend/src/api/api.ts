@@ -43,6 +43,18 @@ export const getMonthlySummary = async (year: number, month: number) => {
   }
 };
 
+export const getCategoryWiseSummary = async (year: number, month: number) => {
+  try {
+    const response = await axios.get(`${API_BASE_URL}/api/transactions/monthly/category-summary`, {
+      params: { year, month }
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching category-wise summary:", error);
+    throw error;
+  }
+};
+
 export const deleteMonthTransactions = async (year: number, month: number) => {
   try {
     const response = await axios.delete(`${API_BASE_URL}/api/transactions/month`, {

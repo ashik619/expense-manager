@@ -18,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import jakarta.persistence.Tuple;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -223,20 +224,22 @@ class TransactionServiceTest {
     void getMonthlySummary_success() {
         int year = 2026;
         int month = 3;
-        List<Transaction> mockTransactions = List.of(
-            createTransaction(LocalDate.of(2026, 3, 14), LocalDate.of(2026, 3, 14), "Groceries", "123", new BigDecimal("1500.50"), BigDecimal.ZERO, new BigDecimal("48499.50")),
-            createTransaction(LocalDate.of(2026, 3, 15), LocalDate.of(2026, 3, 15), "Utilities", "", BigDecimal.ZERO, new BigDecimal("2500.00"), new BigDecimal("45999.50")),
-            createTransaction(LocalDate.of(2026, 3, 16), LocalDate.of(2026, 3, 16), "Refund", "", BigDecimal.ZERO, new BigDecimal("300.00"), new BigDecimal("46299.50"))
-        );
+        BigDecimal totalDebit = new BigDecimal("1500.50");
+        BigDecimal totalCredit = new BigDecimal("2800.00");
+        
+        // Create a mock Tuple
+        jakarta.persistence.Tuple mockTuple = mock(jakarta.persistence.Tuple.class);
+        when(mockTuple.get(0, BigDecimal.class)).thenReturn(totalDebit);
+        when(mockTuple.get(1, BigDecimal.class)).thenReturn(totalCredit);
 
-        when(transactionRepository.findByYearAndMonth(year, month)).thenReturn(mockTransactions);
+        when(transactionRepository.getMonthlySummaryOptimized(year, month)).thenReturn(java.util.Optional.of(mockTuple));
 
-        java.util.Map<String, BigDecimal> summary = transactionService.getMonthlySummary(year, month);
+        java.util.Map<String,BigDecimal> summary = transactionService.getMonthlySummary(year, month);
 
         assertNotNull(summary);
         assertEquals(new BigDecimal("1500.50"), summary.get("totalDebit"));
-        assertEquals(new BigDecimal("2800.00"), summary.get("totalCredit")); // 2500 + 300
-        verify(transactionRepository).findByYearAndMonth(year, month);
+        assertEquals(new BigDecimal("2800.00"), summary.get("totalCredit"));
+        verify(transactionRepository).getMonthlySummaryOptimized(year, month);
     }
 
     @Test
@@ -244,33 +247,36 @@ class TransactionServiceTest {
         int year = 2026;
         int month = 4;
 
-        when(transactionRepository.findByYearAndMonth(year, month)).thenReturn(new ArrayList<>());
+        when(transactionRepository.getMonthlySummaryOptimized(year, month)).thenReturn(java.util.Optional.empty());
 
         java.util.Map<String, BigDecimal> summary = transactionService.getMonthlySummary(year, month);
 
         assertNotNull(summary);
         assertEquals(BigDecimal.ZERO, summary.get("totalDebit"));
         assertEquals(BigDecimal.ZERO, summary.get("totalCredit"));
-        verify(transactionRepository).findByYearAndMonth(year, month);
+        verify(transactionRepository).getMonthlySummaryOptimized(year, month);
     }
 
     @Test
     void getMonthlySummary_nullAmounts() {
         int year = 2026;
         int month = 5;
-        List<Transaction> mockTransactions = List.of(
-            // Transaction with null debit and credit (should be handled)
-            createTransaction(LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 1), "Adjustment", "", null, null, new BigDecimal("1000.00"))
-        );
+        // Testing with null amounts - the query should handle with COALESCE  
+        BigDecimal nullValue = null;
+        
+        // Create a mock Tuple with null values
+        jakarta.persistence.Tuple mockTuple = mock(jakarta.persistence.Tuple.class);
+        when(mockTuple.get(0, BigDecimal.class)).thenReturn(nullValue);
+        when(mockTuple.get(1, BigDecimal.class)).thenReturn(nullValue);
 
-        when(transactionRepository.findByYearAndMonth(year, month)).thenReturn(mockTransactions);
+        when(transactionRepository.getMonthlySummaryOptimized(year, month)).thenReturn(java.util.Optional.of(mockTuple));
 
         java.util.Map<String, BigDecimal> summary = transactionService.getMonthlySummary(year, month);
 
         assertNotNull(summary);
         assertEquals(BigDecimal.ZERO, summary.get("totalDebit")); // Expecting zero as debit is null
         assertEquals(BigDecimal.ZERO, summary.get("totalCredit")); // Expecting zero as credit is null
-        verify(transactionRepository).findByYearAndMonth(year, month);
+        verify(transactionRepository).getMonthlySummaryOptimized(year, month);
     }
 
     @Test

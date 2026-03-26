@@ -2,6 +2,7 @@ package com.example.expenseapp.service;
 
 import com.example.expenseapp.model.Transaction;
 import com.example.expenseapp.repository.TransactionRepository;
+import com.example.expenseapp.dto.CategorySummaryDto;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -134,23 +135,25 @@ public class TransactionService {
     }
 
     public Map<String, BigDecimal> getMonthlySummary(int year, int month) {
-        List<Transaction> transactions = transactionRepository.findByYearAndMonth(year, month);
-        BigDecimal totalDebit = BigDecimal.ZERO;
-        BigDecimal totalCredit = BigDecimal.ZERO;
-
-        for (Transaction t : transactions) {
-            if (t.getDebit() != null) {
-                totalDebit = totalDebit.add(t.getDebit());
-            }
-            if (t.getCredit() != null) {
-                totalCredit = totalCredit.add(t.getCredit());
-            }
-        }
-
         Map<String, BigDecimal> summary = new HashMap<>();
-        summary.put("totalDebit", totalDebit);
-        summary.put("totalCredit", totalCredit);
+        
+        var result = transactionRepository.getMonthlySummaryOptimized(year, month);
+        if (result.isPresent()) {
+            var tuple = result.get();
+            BigDecimal totalDebit = tuple.get(0, BigDecimal.class);
+            BigDecimal totalCredit = tuple.get(1, BigDecimal.class);
+            summary.put("totalDebit", totalDebit != null ? totalDebit : BigDecimal.ZERO);
+            summary.put("totalCredit", totalCredit != null ? totalCredit : BigDecimal.ZERO);
+        } else {
+            summary.put("totalDebit", BigDecimal.ZERO);
+            summary.put("totalCredit", BigDecimal.ZERO);
+        }
+        
         return summary;
+    }
+
+    public List<CategorySummaryDto> getCategoryWiseSummary(int year, int month) {
+        return transactionRepository.getCategoryWiseSummary(year, month);
     }
 
     @Transactional

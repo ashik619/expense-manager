@@ -3,6 +3,7 @@ package com.example.expenseapp.controller;
 import com.example.expenseapp.model.Transaction;
 import com.example.expenseapp.service.TransactionService;
 import com.example.expenseapp.service.CategoryService;
+import com.example.expenseapp.dto.CategorySummaryDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -72,6 +73,20 @@ public class TransactionController {
         } catch (Exception e) {
             // Log the exception properly in a real application
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error retrieving monthly summary: " + e.getMessage());
+        }
+    }
+
+    // GET /api/transactions/monthly/category-summary - get category-wise breakdown for a specific month and year
+    @GetMapping("/monthly/category-summary")
+    public ResponseEntity<?> getCategoryWiseSummary(
+            @RequestParam(name = "year") int year,
+            @RequestParam(name = "month") int month) {
+        try {
+            List<CategorySummaryDto> summary = transactionService.getCategoryWiseSummary(year, month);
+            return ResponseEntity.ok(summary);
+        } catch (Exception e) {
+            // Log the exception properly in a real application
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error retrieving category-wise summary: " + e.getMessage());
         }
     }
 

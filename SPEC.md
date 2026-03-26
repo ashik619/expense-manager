@@ -202,7 +202,7 @@ Extract merchant name from the `particulars` field during Excel parsing and stor
 
 ---
 
-## 🧩 Feature: Transaction Category (NEW)
+## 🧩 Feature: Transaction Category
 
 ### Description
 Ability to categorize the transactions.
@@ -298,3 +298,19 @@ Ability to categorize the transactions.
 - Add category column in UI transaction table to display the assigned category
 - Frontend supports category assignment via dialog selector component
 - Backward compatible: existing API endpoints and transaction functionality unchanged
+
+## 🧩 Feature: Transaction Analytics(New)
+
+### Description
+Build view showing analysis of Transactions. 
+
+---
+
+### Requirements
+- Barchart and pie chart of transactions based on categories
+- Create the charts in the 'monthly summary' section in frontend.
+- Optimize the existing getMonthlySummary service function to do summary calculation like total debit and total credit as a DB query.
+- Increase the height of the transactions table view in frontend app.
+- Add sorting feature in transactions table view on debit and credit column.
+
+---

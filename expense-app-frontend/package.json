@@ -15,6 +15,7 @@
     "@mui/material": "^7.3.9",
     "@mui/x-data-grid": "^8.27.5",
     "axios": "1.13.6",
+    "recharts": "^3.8.1",
     "roboto-font": "^0.1.0"
   },
   "devDependencies": {

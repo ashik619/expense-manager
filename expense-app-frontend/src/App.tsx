@@ -27,9 +27,11 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import UploadZone from './components/UploadZone';
+import CategoryCharts from './components/CategoryCharts';
 import {
   getMonthlyTransactions,
   getMonthlySummary,
+  getCategoryWiseSummary,
   deleteMonthTransactions,
   getCategories,
   createCategory,
@@ -59,9 +61,17 @@ interface MonthlySummary {
   totalCredit?: number;
 }
 
+interface CategorySummary {
+  categoryName: string;
+  totalDebit: number;
+  totalCredit: number;
+  transactionCount: number;
+}
+
 function App() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [monthlySummary, setMonthlySummary] = useState<MonthlySummary>({});
+  const [categorySummary, setCategorySummary] = useState<CategorySummary[]>([]);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
@@ -114,6 +124,16 @@ function App() {
     }
   };
 
+  const fetchCategoryWiseSummary = async (year: number, month: number) => {
+    try {
+      const data = await getCategoryWiseSummary(year, month);
+      setCategorySummary(data);
+    } catch (error) {
+      console.error('Error fetching category-wise summary:', error);
+      setCategorySummary([]);
+    }
+  };
+
   const handleYearChange = (event: SelectChangeEvent<number>) => {
     setSelectedYear(Number(event.target.value));
   };
@@ -138,8 +158,7 @@ function App() {
       setOpenDeleteDialog(false);
       // Refresh transactions and summary
       await fetchTransactionsForMonth(selectedYear, selectedMonth);
-      await fetchMonthlySummary(selectedYear, selectedMonth);
-    } catch (error) {
+      await fetchMonthlySummary(selectedYear, selectedMonth);      await fetchCategoryWiseSummary(selectedYear, selectedMonth);    } catch (error) {
       console.error('Error deleting transactions:', error);
       setSnackbar({ open: true, message: 'Failed to delete transactions', severity: 'error' });
     } finally {
@@ -154,6 +173,7 @@ function App() {
   useEffect(() => {
     fetchTransactionsForMonth(selectedYear, selectedMonth);
     fetchMonthlySummary(selectedYear, selectedMonth);
+    fetchCategoryWiseSummary(selectedYear, selectedMonth);
   }, [selectedYear, selectedMonth]);
 
   useEffect(() => {
@@ -265,6 +285,11 @@ function App() {
       valueGetter: (value: number | undefined) => {
         return value ? `₹${value.toFixed(2)}` : '₹0.00';
       },
+      sortComparator: (v1: string, v2: string) => {
+        const num1 = v1 ? parseFloat(v1.replace('₹', '')) : 0;
+        const num2 = v2 ? parseFloat(v2.replace('₹', '')) : 0;
+        return num1 - num2;
+      }
     },
     {
       field: 'credit',
@@ -273,6 +298,11 @@ function App() {
       valueGetter: (value: number | undefined) => {
         return value ? `₹${value.toFixed(2)}` : '₹0.00';
       },
+      sortComparator: (v1: string, v2: string) => {
+        const num1 = v1 ? parseFloat(v1.replace('₹', '')) : 0;
+        const num2 = v2 ? parseFloat(v2.replace('₹', '')) : 0;
+        return num1 - num2;
+      }
     },
     {
       field: 'balance',
@@ -388,6 +418,9 @@ function App() {
               No summary data available for the selected month.
             </Typography>
           )}
+
+          {/* Category-wise Analytics Charts */}
+          {categorySummary.length > 0 && <CategoryCharts data={categorySummary} />}
         </Paper>
 
         {/* Transactions Section with DataGrid */}
@@ -408,7 +441,7 @@ function App() {
           </Box>
 
           {transactions.length > 0 ? (
-            <Box sx={{ height: 400, width: '100%' }}>
+            <Box sx={{ height: 600, width: '100%' }}>
               <DataGrid
                 rows={transactions}
                 columns={columns}
