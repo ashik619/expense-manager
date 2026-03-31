@@ -26,15 +26,29 @@ const CategoryCharts: React.FC<CategoryChartsProps> = ({ data }) => {
     );
   }
 
+  // Filter out uncategorized entries
+  const categorizedData = data.filter(item => item.categoryName !== 'Uncategorized');
+
+  // Check if any categorized data remains after filtering
+  if (categorizedData.length === 0) {
+    return (
+      <Paper sx={{ p: 3, m: 2 }}>
+        <Typography variant="body1" color="textSecondary">
+          No category data available for the selected month.
+        </Typography>
+      </Paper>
+    );
+  }
+
   // Transform data for bar chart (showing debit and credit by category)
-  const barChartData = data.map((item) => ({
+  const barChartData = categorizedData.map((item) => ({
     category: item.categoryName,
     Debit: parseFloat((item.totalDebit as any).toString()),
     Credit: parseFloat((item.totalCredit as any).toString()),
   }));
 
   // Transform data for pie chart (showing total spending by category)
-  const pieChartData = data.map((item) => ({
+  const pieChartData = categorizedData.map((item) => ({
     name: item.categoryName,
     value: parseFloat((item.totalDebit as any).toString()),
   }));
