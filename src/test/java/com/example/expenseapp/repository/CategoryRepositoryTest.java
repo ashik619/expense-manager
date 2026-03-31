@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,12 +27,16 @@ class CategoryRepositoryTest {
     @Autowired
     private MerchantCategoryRepository merchantCategoryRepository;
 
+    @Autowired
+    private TransactionRepository transactionRepository;
+
     private Category testCategory;
 
     @BeforeEach
     void setUp() {
-        categoryRepository.deleteAll();
+        transactionRepository.deleteAll();
         merchantCategoryRepository.deleteAll();
+        categoryRepository.deleteAll();
 
         testCategory = new Category();
         testCategory.setCategoryName("Groceries");

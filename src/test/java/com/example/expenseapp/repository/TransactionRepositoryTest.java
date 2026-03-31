@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.*;
 @DataJpaTest // Focuses on JPA components
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE) // Use actual DB configured in application.properties
 @ComponentScan(basePackages = "com.example.expenseapp.repository") // Ensure repository is scanned
-@ActiveProfiles("test") // Optional: if you have specific test profiles
 class TransactionRepositoryTest {
 
     @Autowired
