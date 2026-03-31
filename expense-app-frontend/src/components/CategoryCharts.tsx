@@ -45,9 +45,9 @@ const CategoryCharts: React.FC<CategoryChartsProps> = ({ data }) => {
         Category-wise Analytics
       </Typography>
       
-      <Grid container spacing={3}>
+      <Box sx={{ display: 'flex', gap: 3 }}>
         {/* Bar Chart */}
-        <Grid item xs={12} md={6}>
+        <Box sx={{ flex: '0 0 60%' }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
               Debit vs Credit by Category
@@ -64,10 +64,10 @@ const CategoryCharts: React.FC<CategoryChartsProps> = ({ data }) => {
               </BarChart>
             </ResponsiveContainer>
           </Paper>
-        </Grid>
+        </Box>
 
         {/* Pie Chart */}
-        <Grid item xs={12} md={6}>
+        <Box sx={{ flex: '0 0 40%' }}>
           <Paper sx={{ p: 2 }}>
             <Typography variant="subtitle2" sx={{ mb: 2, fontWeight: 'bold' }}>
               Spending Distribution by Category
@@ -92,8 +92,8 @@ const CategoryCharts: React.FC<CategoryChartsProps> = ({ data }) => {
               </PieChart>
             </ResponsiveContainer>
           </Paper>
-        </Grid>
-      </Grid>
+        </Box>
+      </Box>
     </Box>
   );
 };
