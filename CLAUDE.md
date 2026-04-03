@@ -107,4 +107,4 @@ The project follows a layered architecture:
 -   **Deduplication:** Transactions are deduplicated based on "Transaction Date", "Particulars", "Debit", and "Credit" both within an upload batch and against existing database records.
 -   **Error Handling:** Basic error handling is implemented for file uploads, API requests, and data parsing.
 -   **Currency Formatting:** Amounts are displayed with '₹' and formatted to two decimal places on the frontend. Backend returns `BigDecimal`.
--   **Unit Testing:** Backend services are targeted for unit testing with JUnit 5 and Mockito, aiming for a minimum of 70% code coverage. Integration tests for the repository layer are also included.
+-   **Unit Testing:** Backend services are targeted for unit testing with JUnit 5 and Mockito, aiming for a minimum of 70% code coverage. Integration tests for the repository layer are also included, utilizing the PostgreSQL database managed by Docker Compose.
