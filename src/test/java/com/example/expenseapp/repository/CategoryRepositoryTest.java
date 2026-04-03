@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ComponentScan(basePackages = "com.example.expenseapp.repository")
+@ActiveProfiles("test")
 class CategoryRepositoryTest {
 
     @Autowired
