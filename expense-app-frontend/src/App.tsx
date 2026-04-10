@@ -25,6 +25,9 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
+import EditIcon from '@mui/icons-material/Edit';
+import SaveIcon from '@mui/icons-material/Save';
+import CancelIcon from '@mui/icons-material/Cancel';
 import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import UploadZone from './components/UploadZone';
 import CategoryCharts from './components/CategoryCharts';
@@ -35,6 +38,7 @@ import {
   deleteMonthTransactions,
   getCategories,
   createCategory,
+  updateCategory,
   deleteCategory,
   assignCategoryToTransaction,
 } from './api/api';
@@ -85,6 +89,9 @@ function App() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryMerchants, setNewCategoryMerchants] = useState('');
+  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const [editCategoryMerchants, setEditCategoryMerchants] = useState('');
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [assignTxId, setAssignTxId] = useState<number | null>(null);
   const [assignCategoryId, setAssignCategoryId] = useState<number | null>(null);
@@ -219,6 +226,45 @@ function App() {
     } catch (error) {
       console.error('Error deleting category:', error);
       setSnackbar({ open: true, message: 'Failed to delete category', severity: 'error' });
+    }
+  };
+
+  const handleStartEditCategory = (category: Category) => {
+    setEditingCategoryId(category.id);
+    setEditCategoryName(category.categoryName);
+    setEditCategoryMerchants(category.merchants?.join(', ') || '');
+  };
+
+  const handleCancelEditCategory = () => {
+    setEditingCategoryId(null);
+    setEditCategoryName('');
+    setEditCategoryMerchants('');
+  };
+
+  const handleSaveEditCategory = async () => {
+    if (!editCategoryName.trim()) {
+      setSnackbar({ open: true, message: 'Category name is required.', severity: 'error' });
+      return;
+    }
+
+    if (editingCategoryId === null) return;
+
+    try {
+      await updateCategory(
+        editingCategoryId,
+        editCategoryName.trim(),
+        editCategoryMerchants.split(',').map((m) => m.trim()).filter(Boolean)
+      );
+      setSnackbar({ open: true, message: 'Category updated successfully', severity: 'success' });
+      setEditingCategoryId(null);
+      setEditCategoryName('');
+      setEditCategoryMerchants('');
+      const data = await getCategories();
+      setCategories(data);
+      fetchTransactionsForMonth(selectedYear, selectedMonth);
+    } catch (error) {
+      console.error('Error updating category:', error);
+      setSnackbar({ open: true, message: 'Failed to update category', severity: 'error' });
     }
   };
 
@@ -542,18 +588,77 @@ function App() {
           {categories.length > 0 ? (
             <Box>
               {categories.map((category) => (
-                <Paper key={category.id} sx={{ p: 1, mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Box>
-                    <Typography sx={{ fontWeight: 600 }}>
-                      {category.categoryName}
-                    </Typography>
-                    <Typography sx={{ color: 'text.secondary' }}>
-                      Merchants: {category.merchants?.join(', ') || 'None'}
-                    </Typography>
-                  </Box>
-                  <Button color="error" size="small" onClick={() => handleDeleteCategory(category.id)}>
-                    Delete
-                  </Button>
+                <Paper key={category.id} sx={{ p: 2, mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  {editingCategoryId === category.id ? (
+                    // Edit mode
+                    <Box sx={{ flex: 1, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <TextField
+                        value={editCategoryName}
+                        onChange={(event) => setEditCategoryName(event.target.value)}
+                        label="Category Name"
+                        size="small"
+                        sx={{ minWidth: 200 }}
+                      />
+                      <TextField
+                        value={editCategoryMerchants}
+                        onChange={(event) => setEditCategoryMerchants(event.target.value)}
+                        label="Merchants (comma-separated)"
+                        size="small"
+                        sx={{ minWidth: 240 }}
+                      />
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <Button
+                          variant="contained"
+                          size="small"
+                          startIcon={<SaveIcon />}
+                          onClick={handleSaveEditCategory}
+                          color="primary"
+                        >
+                          Save
+                        </Button>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<CancelIcon />}
+                          onClick={handleCancelEditCategory}
+                          color="secondary"
+                        >
+                          Cancel
+                        </Button>
+                      </Box>
+                    </Box>
+                  ) : (
+                    // View mode
+                    <>
+                      <Box>
+                        <Typography sx={{ fontWeight: 600 }}>
+                          {category.categoryName}
+                        </Typography>
+                        <Typography sx={{ color: 'text.secondary' }}>
+                          Merchants: {category.merchants?.join(', ') || 'None'}
+                        </Typography>
+                      </Box>
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <Button
+                          variant="outlined"
+                          size="small"
+                          startIcon={<EditIcon />}
+                          onClick={() => handleStartEditCategory(category)}
+                          color="primary"
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          color="error"
+                          size="small"
+                          startIcon={<DeleteIcon />}
+                          onClick={() => handleDeleteCategory(category.id)}
+                        >
+                          Delete
+                        </Button>
+                      </Box>
+                    </>
+                  )}
                 </Paper>
               ))}
             </Box>

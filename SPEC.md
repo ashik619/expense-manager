@@ -315,7 +315,7 @@ Build view showing analysis of Transactions.
 
 ---
 
-## 🧩 Feature: Manually Assigning Category to Transaction side effect(NEW)
+## 🧩 Feature: Manually Assigning Category to Transaction side effect
 
 ### Description
 When a transaction is assigned with category manually, update other transactions with matching category.
@@ -325,3 +325,15 @@ When a transaction is assigned with category manually, update other transactions
 ### Requirements
 - When a transaction is assigned with category manually, In current state we update that category to include the merchant of that transaction.
 - We need to check if there are any other transaction that matches this category, if yes update those transactions with this category.
+
+## 🧩 Feature: Edit Category(NEW)
+
+### Description
+Edit an exiting category
+
+---
+
+### Requirements
+- Edit category name
+- Add new merchant.
+- Delete an existing merchant
