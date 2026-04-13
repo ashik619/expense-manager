@@ -1,6 +1,6 @@
 import React from 'react';
 import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { Paper, Typography, Box, Grid } from '@mui/material';
+import { Paper, Typography, Box } from '@mui/material';
 
 interface CategorySummary {
   categoryName: string;
@@ -98,7 +98,7 @@ const CategoryCharts: React.FC<CategoryChartsProps> = ({ data }) => {
                   fill="#8884d8"
                   dataKey="value"
                 >
-                  {pieChartData.map((entry, index) => (
+                  {pieChartData.map((_entry, index) => (
                     <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                   ))}
                 </Pie>

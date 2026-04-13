@@ -91,7 +91,7 @@ public class CategoryService {
         for (String merchant : merchants) {
             MerchantCategory merchantCategory = new MerchantCategory();
             merchantCategory.setCategory(category);
-            merchantCategory.setMerchant(merchant);
+            merchantCategory.setMerchant(merchant.trim());
             merchantCategory.setCreatedAt(LocalDateTime.now());
             merchantCategoryRepository.save(merchantCategory);
         }
