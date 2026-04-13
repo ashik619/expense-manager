@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -84,8 +83,9 @@ public class CategoryService {
 
         category.setCategoryName(categoryName);
 
-        // Remove existing merchants
+        // Remove existing merchants and flush so the DB applies deletes before inserts
         merchantCategoryRepository.deleteByCategory(category);
+        merchantCategoryRepository.flush();
 
         // Add new merchants
         for (String merchant : merchants) {
